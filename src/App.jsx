@@ -129,24 +129,34 @@ const seaBorderTexture=makeBorderTexture(g=>{
  });
  g.restore();
 });
- // 250 independent oceanographic lines. Candidate curves are accepted only when
- // every sample remains offshore and is separated from all earlier lines.
- const seaLineRng=random(730251),seaLines=[];
+ // 250 connected oceanographic lines. Each new curve branches from an existing
+ // endpoint in the same sea region; all samples are checked to remain offshore.
+ const seaLineRng=random(730252),seaLines=[];
  const pointSegmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=THREE.MathUtils.clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
  const coastDistance=(p,poly)=>{let d=Infinity;for(let i=0;i<poly.length;i++)d=Math.min(d,pointSegmentDistance(p,poly[i],poly[(i+1)%poly.length]));return d};
  const seaNames=CONTINENTS.map(name=>name+' Sea');
- for(let attempt=0;attempt<500000&&seaLines.length<250;attempt++){
-  const x=12+seaLineRng()*2024,y=12+seaLineRng()*1000,angle=seaLineRng()*Math.PI*2,len=18+seaLineRng()*24;
-  const bend=(seaLineRng()-.5)*len*.22,dx=Math.cos(angle)*len/2,dy=Math.sin(angle)*len/2;
-  const a=[x-dx,y-dy],b=[x+dx,y+dy],control=[x-Math.sin(angle)*bend,y+Math.cos(angle)*bend],samples=[];
-  for(let k=0;k<=8;k++){const t=k/8,u=1-t;samples.push([u*u*a[0]+2*u*t*control[0]+t*t*b[0],u*u*a[1]+2*u*t*control[1]+t*t*b[1]])}
-  if(samples.some(([sx,sy])=>sx<4||sx>2044||sy<4||sy>1020||isLand(sx,sy)))continue;
-  let separated=true;
-  for(const old of seaLines){for(const p of samples){for(const q of old.samples){if(Math.hypot(p[0]-q[0],p[1]-q[1])<17){separated=false;break}}if(!separated)break}if(!separated)break}
-  if(!separated)continue;
-  const mid=samples[4];let nearest=0,nearestDistance=Infinity;
-  for(let i=0;i<6;i++){const d=coastDistance(mid,LAND_SHAPES[i]);if(d<nearestDistance){nearestDistance=d;nearest=i}}
-  seaLines.push({a,b,control,samples,mid,nearest,name:seaNames[nearest]+' '+String(seaLines.filter(s=>s.nearest===nearest).length+1).padStart(2,'0')});
+ const nearestCoast=(p)=>{let nearest=0,distance=Infinity;for(let i=0;i<6;i++){const d=coastDistance(p,LAND_SHAPES[i]);if(d<distance){distance=d;nearest=i}}return nearest};
+ const makeSeaCurve=(a,angle,len,bend)=>{const dx=Math.cos(angle)*len,dy=Math.sin(angle)*len, b=[a[0]+dx,a[1]+dy],control=[a[0]+dx*.5-Math.sin(angle)*bend,a[1]+dy*.5+Math.cos(angle)*bend],samples=[];for(let k=0;k<=10;k++){const t=k/10,u=1-t;samples.push([u*u*a[0]+2*u*t*control[0]+t*t*b[0],u*u*a[1]+2*u*t*control[1]+t*t*b[1]])}return {a,b,control,samples,mid:samples[5]}};
+ const validSeaCurve=(curve,allowJoin)=>{if(curve.samples.some(([x,y])=>x<4||x>2044||y<4||y>1020||isLand(x,y)))return false;for(const old of seaLines){for(let k=allowJoin?2:0;k<curve.samples.length;k++){for(let j=0;j<old.samples.length;j++){if(Math.hypot(curve.samples[k][0]-old.samples[j][0],curve.samples[k][1]-old.samples[j][1])<7)return false}}}return true};
+ const regionCounts=Array(6).fill(0);
+ for(let region=0;region<6;region++){
+  let seed=null;
+  for(let attempt=0;attempt<30000&&!seed;attempt++){
+   const x=seaLineRng()*2048,y=seaLineRng()*1024,p=[x,y];
+   if(isLand(x,y)||nearestCoast(p)!==region)continue;
+   const angle=seaLineRng()*Math.PI*2,curve=makeSeaCurve(p,angle,14+seaLineRng()*15,(seaLineRng()-.5)*5);
+   if(validSeaCurve(curve,false))seed=curve;
+  }
+  if(seed){seed.nearest=region;seed.name=seaNames[region]+' 01';seaLines.push(seed);regionCounts[region]++}
+ }
+ let stalled=0;
+ while(seaLines.length<250&&stalled<120000){
+  const region=seaLineRng()*6|0,group=seaLines.filter(line=>line.nearest===region);
+  if(!group.length){stalled++;continue}
+  const parent=group[seaLineRng()*group.length|0],a=seaLineRng()<.5?parent.a:parent.b;
+  const angle=seaLineRng()*Math.PI*2,len=12+seaLineRng()*22,curve=makeSeaCurve(a,angle,len,(seaLineRng()-.5)*len*.18);
+  if(!validSeaCurve(curve,true)){stalled++;continue}
+  curve.nearest=region;curve.name=seaNames[region]+' '+String(++regionCounts[region]).padStart(2,'0');seaLines.push(curve);stalled=0;
  }
  const seaLinesTexture=makeBorderTexture(g=>{
   g.save();g.lineCap='round';g.lineJoin='round';
