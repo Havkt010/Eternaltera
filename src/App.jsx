@@ -129,9 +129,40 @@ const seaBorderTexture=makeBorderTexture(g=>{
  });
  g.restore();
 });
+ // 250 independent oceanographic lines. Candidate curves are accepted only when
+ // every sample remains offshore and is separated from all earlier lines.
+ const seaLineRng=random(730251),seaLines=[];
+ const pointSegmentDistance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=THREE.MathUtils.clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
+ const coastDistance=(p,poly)=>{let d=Infinity;for(let i=0;i<poly.length;i++)d=Math.min(d,pointSegmentDistance(p,poly[i],poly[(i+1)%poly.length]));return d};
+ const seaNames=CONTINENTS.map(name=>name+' Sea');
+ for(let attempt=0;attempt<500000&&seaLines.length<250;attempt++){
+  const x=12+seaLineRng()*2024,y=12+seaLineRng()*1000,angle=seaLineRng()*Math.PI*2,len=18+seaLineRng()*24;
+  const bend=(seaLineRng()-.5)*len*.22,dx=Math.cos(angle)*len/2,dy=Math.sin(angle)*len/2;
+  const a=[x-dx,y-dy],b=[x+dx,y+dy],control=[x-Math.sin(angle)*bend,y+Math.cos(angle)*bend],samples=[];
+  for(let k=0;k<=8;k++){const t=k/8,u=1-t;samples.push([u*u*a[0]+2*u*t*control[0]+t*t*b[0],u*u*a[1]+2*u*t*control[1]+t*t*b[1]])}
+  if(samples.some(([sx,sy])=>sx<4||sx>2044||sy<4||sy>1020||isLand(sx,sy)))continue;
+  let separated=true;
+  for(const old of seaLines){for(const p of samples){for(const q of old.samples){if(Math.hypot(p[0]-q[0],p[1]-q[1])<17){separated=false;break}}if(!separated)break}if(!separated)break}
+  if(!separated)continue;
+  const mid=samples[4];let nearest=0,nearestDistance=Infinity;
+  for(let i=0;i<6;i++){const d=coastDistance(mid,LAND_SHAPES[i]);if(d<nearestDistance){nearestDistance=d;nearest=i}}
+  seaLines.push({a,b,control,samples,mid,nearest,name:seaNames[nearest]+' '+String(seaLines.filter(s=>s.nearest===nearest).length+1).padStart(2,'0')});
+ }
+ const seaLinesTexture=makeBorderTexture(g=>{
+  g.save();g.lineCap='round';g.lineJoin='round';
+  seaLines.forEach((line,i)=>{g.beginPath();g.moveTo(...line.a);g.quadraticCurveTo(...line.control,...line.b);g.strokeStyle='rgba(130,205,220,.58)';g.lineWidth=1.05;g.stroke()});
+  g.restore();
+ });
+ const seaNamesTexture=makeBorderTexture(g=>{
+  g.save();g.textAlign='center';g.textBaseline='middle';g.font='bold 6px Arial';g.fillStyle='rgba(210,235,239,.86)';g.shadowColor='rgba(4,18,25,.95)';g.shadowBlur=2;
+  seaLines.forEach(line=>g.fillText(line.name,line.mid[0],line.mid[1]-5));
+  g.restore();
+ });
 const borderLayers=[
  {distance:5.8,radius:1.001,texture:landBorderTexture},
- {distance:5.8,radius:1.0018,texture:seaBorderTexture}
+ {distance:5.8,radius:1.0018,texture:seaBorderTexture},
+ {distance:5.8,radius:1.0022,texture:seaLinesTexture},
+ {distance:2.35,radius:1.0026,texture:seaNamesTexture}
 ].map(layer=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
 // Thin, sparse weather systems: high-altitude cloud wisps over a dry, cold atmosphere.
 // Geographic data overlays: fictional district/resource/volcano coordinates on the same equirectangular atlas.
