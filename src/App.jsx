@@ -95,7 +95,7 @@ sites.forEach((p,i)=>{
 
 ctx.restore();
  const territoryCounters=Array(6).fill(0);let islandCounter=0;
- territoryData.forEach(t=>{if(t.shapeIndex>=0){territoryCounters[t.shapeIndex]++;t.name=CONTINENTS[t.shapeIndex]+' '+String(territoryCounters[t.shapeIndex]).padStart(3,'0')}else{islandCounter++;t.name='Archipelago Isle '+String(islandCounter).padStart(3,'0')}
+ territoryData.forEach(t=>{if(t.shapeIndex>=0&&t.shapeIndex<6){territoryCounters[t.shapeIndex]++;t.name=CONTINENTS[t.shapeIndex]+' '+String(territoryCounters[t.shapeIndex]).padStart(3,'0')}else{islandCounter++;t.name='Archipelago Isle '+String(islandCounter).padStart(3,'0')}
  const latitude=(.5-t.site[1]/1024)*Math.PI;const pixelArea=(2*Math.PI*Math.PI*6371*6371)/(2048*1024);t.areaKm2=Math.round(t.planarArea*pixelArea*Math.max(.08,Math.cos(latitude)))});
  // Flat barren-world surface: land has uniform elevation and no terrain displacement.
  const heightCanvas=document.createElement('canvas');heightCanvas.width=2048;heightCanvas.height=1024;
@@ -134,7 +134,7 @@ export default function App(){
    <footer>ONE WORLD · SIX CONTINENTS <span>1,000 LAND TERRITORIES</span> MULTIPLE ARCHIPELAGOS · OCEANIC FRONTIERS · FIRST CARTOGRAPHY</footer>
   </section></section>
   {selected&&<section style={{marginTop:14,border:'1px solid #52636a',background:'#101a1f',padding:'18px 20px',color:'#d7dfe0',display:'flex',justifyContent:'space-between',gap:18,alignItems:'center',flexWrap:'wrap'}}>
-   <div><small style={{color:'#91a7aa',letterSpacing:2}}>SELECTED TERRITORY · #{String(selected.id).padStart(4,'0')}</small><h2 style={{margin:'7px 0',fontSize:23,color:'#e0c18c'}}>{selected.name}</h2><small style={{color:'#aebcbd'}}> {selected.shapeIndex>=0?CONTINENTS[selected.shapeIndex]+' continent':'Island territory'} · Estimated land area</small></div>
+   <div><small style={{color:'#91a7aa',letterSpacing:2}}>SELECTED TERRITORY · #{String(selected.id).padStart(4,'0')}</small><h2 style={{margin:'7px 0',fontSize:23,color:'#e0c18c'}}>{selected.name}</h2><small style={{color:'#aebcbd'}}> {selected.shapeIndex>=0&&selected.shapeIndex<6?CONTINENTS[selected.shapeIndex]+' continent':'Island territory'} · Estimated land area</small></div>
    <div style={{textAlign:'right'}}><small style={{color:'#91a7aa',letterSpacing:2}}>TERRITORY AREA</small><div style={{fontSize:25,fontWeight:700,marginTop:6}}>{selected.areaLabel}</div></div>
    <button onClick={()=>setSelected(null)} style={{background:'transparent',border:'1px solid #52636a',color:'#d7dfe0',padding:'9px 13px',cursor:'pointer'}}>CLOSE</button>
   </section>}
