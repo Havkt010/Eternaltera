@@ -76,6 +76,30 @@ sites.forEach((p,i)=>{
  if(cell.length>2){ctx.beginPath();ctx.moveTo(cell[0][0],cell[0][1]);cell.slice(1).forEach(v=>ctx.lineTo(v[0],v[1]));ctx.closePath();ctx.strokeStyle='rgba(23,29,28,.82)';ctx.lineWidth=1.15;ctx.stroke()}
 });
 ctx.restore();
-const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const planetGroup=new THREE.Group();const planet=new THREE.Mesh(new THREE.SphereGeometry(1,128,128),new THREE.MeshStandardMaterial({map:texture,roughness:1,metalness:0}));planetGroup.add(planet);planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.045,64,64),new THREE.MeshBasicMaterial({color:0x71808a,side:THREE.BackSide,transparent:true,opacity:.13})));scene.add(planetGroup);
+// Procedural elevation map: broad plateaus, eroded valleys, mountain ridges and coastal shelves.
+const heightCanvas=document.createElement('canvas');heightCanvas.width=1024;heightCanvas.height=512;
+const hctx=heightCanvas.getContext('2d'),heightImage=hctx.createImageData(1024,512);
+const hash=(x,y,seed)=>{let n=(x*374761393+y*668265263+seed*1442695041)|0;n=(n^(n>>>13))*1274126177;return ((n^(n>>>16))>>>0)/4294967295};
+const smooth=t=>t*t*(3-2*t);
+const valueNoise=(x,y,scale,seed)=>{const gx=x/scale,gy=y/scale,ix=Math.floor(gx),iy=Math.floor(gy),fx=smooth(gx-ix),fy=smooth(gy-iy);const a=hash(ix,iy,seed),b=hash(ix+1,iy,seed),c=hash(ix,iy+1,seed),d=hash(ix+1,iy+1,seed);return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy};
+for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
+ const px=x*2,py=y*2,idx=(y*1024+x)*4,land=isLand(px,py);
+ let h=0;
+ if(land){
+  const broad=valueNoise(px,py,310,11),mid=valueNoise(px,py,112,23),fine=valueNoise(px,py,34,37),detail=valueNoise(px,py,10,53);
+  const ridges=1-Math.abs(2*valueNoise(px+83,py-41,78,71)-1);
+  const mountain=Math.pow(Math.max(0,(mid*.48+broad*.32+ridges*.20)-.47),1.7);
+  h=.30+broad*.22+mid*.18+fine*.11+detail*.055+mountain*.62;
+  h=Math.max(.20,Math.min(1,h));
+ }
+ const v=land?Math.round(54+h*201):Math.round(valueNoise(px,py,90,91)*13);
+ heightImage.data[idx]=v;heightImage.data[idx+1]=v;heightImage.data[idx+2]=v;heightImage.data[idx+3]=255;
+}
+hctx.putImageData(heightImage,0,0);
+const heightMap=new THREE.CanvasTexture(heightCanvas);heightMap.colorSpace=THREE.NoColorSpace;heightMap.wrapS=THREE.RepeatWrapping;heightMap.wrapT=THREE.ClampToEdgeWrapping;heightMap.anisotropy=8;
+const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+const planetGroup=new THREE.Group();
+const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:1,metalness:0,bumpMap:heightMap,bumpScale:.032,displacementMap:heightMap,displacementScale:.052,displacementBias:-.004});
+const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial);planetGroup.add(planet);planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.045,64,64),new THREE.MeshBasicMaterial({color:0x71808a,side:THREE.BackSide,transparent:true,opacity:.13})));scene.add(planetGroup);
 const DAY_LENGTH_SECONDS=6*60*60,ANGULAR_SPEED=(Math.PI*2)/DAY_LENGTH_SECONDS;let lastTime=Date.now(),id;const animate=()=>{id=requestAnimationFrame(animate);const now=Date.now(),delta=Math.max(0,(now-lastTime)/1000);lastTime=now;planetGroup.rotation.y=(planetGroup.rotation.y+delta*ANGULAR_SPEED)%(Math.PI*2);controls.update();renderer.render(scene,camera)};animate();const resize=new ResizeObserver(()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)});resize.observe(el);return()=>{cancelAnimationFrame(id);resize.disconnect();controls.dispose();renderer.dispose();el.removeChild(renderer.domElement)}},[]);useEffect(()=>{if(controlsRef.current){controlsRef.current.camera.position.set(0,0,3.2);controlsRef.current.controls.reset()}},[reset]);return <div className="globe" ref={ref}><small>DRAG TO ROTATE · SCROLL TO ZOOM</small></div>}
 export default function App(){const[reset,setReset]=useState(0);return <main><header><div className="brand"><Globe2/><div><b>ETERNALTERA</b><small>THE INFINITE WORLD ATLAS</small></div></div><span className="status">● PLANETARY DAY · 06:00 EARTH HOURS</span></header><section className="intro"><div><label><Compass size={14}/> NEW WORLD GENERATION</label><h1>A barren <i>world.</i></h1><p>A newly reset planet shaped by vast natural continents, rugged coastlines and deep open oceans.</p></div><strong>01<small>PLANET RESET</small></strong></section><section className="layout" style={{gridTemplateColumns:'minmax(0,1fr)'}}><section className="map"><div className="maptitle"><div><label>PLANETARY VIEW</label><h2>Surface overview · 7,650 territories</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div><Globe reset={reset}/><footer>AXIAL ROTATION · 1 PLANETARY DAY = 6 EARTH HOURS <span>7,650 LAND TERRITORIES</span> BARREN PLANET · NATURAL LAND AND SEA</footer></section></section><footer className="bottom">ETERNALTERA © 2026 <span>AN INFINITE WORLD, WAITING TO BE DISCOVERED</span><span>BUILD 1.1.0</span></footer></main>}
