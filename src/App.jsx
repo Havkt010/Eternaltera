@@ -11,7 +11,7 @@ const LAND_SHAPES=[
  [[1005,470],[1085,425],[1170,445],[1245,510],[1260,600],[1215,690],[1150,765],[1070,805],[1015,745],[975,665],[960,570]],
  [[1390,235],[1470,185],[1575,195],[1665,245],[1735,315],[1710,385],[1630,415],[1550,395],[1485,350],[1415,325]],
  [[1470,605],[1535,560],[1610,580],[1660,640],[1640,715],[1570,760],[1500,725]]
-].map((poly,i)=>{const r=random(4200+i*83),cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cy=poly.reduce((a,p)=>a+p[1],0)/poly.length;return poly.map(([x,y])=>[cx+(x-cx)*1.08+(r()-.5)*32,cy+(y-cy)*1.08+(r()-.5)*28])}).concat((()=>{const clusters=[[650,350],[735,790],[1290,330],[1320,865],[350,700],[1780,500],[710,145],[900,915],[1850,850]];const islands=[];clusters.forEach(([cx,cy],g)=>{const r=random(9100+g*37);for(let n=0;n<4;n++){const x=cx+(r()-.5)*125,y=cy+(r()-.5)*95,rx=7+r()*12,ry=5+r()*9,sides=6+Math.floor(r()*4),poly=[];for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,rough=.72+r()*.55;poly.push([x+Math.cos(a)*rx*rough,y+Math.sin(a)*ry*rough])}islands.push(poly)}});return islands})());
+].map((poly,i)=>{const r=random(4200+i*83),cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cy=poly.reduce((a,p)=>a+p[1],0)/poly.length;const base=poly.map(([x,y])=>[cx+(x-cx)*1.08+(r()-.5)*32,cy+(y-cy)*1.08+(r()-.5)*28]);const coast=[];for(let e=0;e<base.length;e++){const a=base[e],b=base[(e+1)%base.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),steps=Math.max(8,Math.ceil(len/13));for(let s=0;s<steps;s++){const t=s/steps, nx=-dy/(len||1),ny=dx/(len||1),wave=Math.sin(t*Math.PI*2*3+e*2.1)*5+Math.sin(t*Math.PI*2*7+e*1.7)*2.2+(r()-.5)*2.4;coast.push([a[0]+dx*t+nx*wave,a[1]+dy*t+ny*wave])}}return coast}).concat((()=>{const clusters=[[650,350],[735,790],[1290,330],[1320,865],[350,700],[1780,500],[710,145],[900,915],[1850,850]];const islands=[];clusters.forEach(([cx,cy],g)=>{const r=random(9100+g*37);for(let n=0;n<4;n++){const x=cx+(r()-.5)*125,y=cy+(r()-.5)*95,rx=7+r()*12,ry=5+r()*9,sides=6+Math.floor(r()*4),poly=[];for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,rough=.72+r()*.55;poly.push([x+Math.cos(a)*rx*rough,y+Math.sin(a)*ry*rough])}islands.push(poly)}});return islands})());
 const LAND_BOUNDS=LAND_SHAPES.map(poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minY:Math.min(...poly.map(p=>p[1])),maxY:Math.max(...poly.map(p=>p[1]))}));
 const MOUNTAIN_RANGES=[[[245,285],[285,255],[330,265],[370,315],[415,335],[455,370]],[[555,620],[590,600],[625,635],[660,680]],[[855,280],[900,250],[950,260],[1000,305],[1050,315],[1095,345]],[[1000,565],[1045,535],[1090,555],[1135,605],[1180,625]],[[1430,285],[1480,250],[1530,270],[1580,315],[1640,345]],[[1500,655],[1540,625],[1580,650],[1620,690]]];
 const CONTINENT_SHAPES=[[0,1],[2],[3],[4,5]];
@@ -109,8 +109,14 @@ for(let y=0;y<1024;y++)for(let x=0;x<2048;x++){
   const broad=valueNoise(px,py,310,11),fine=valueNoise(px,py,54,37),detail=valueNoise(px,py,13,53);
   // Broad low-relief plains with height concentrated along mapped mountain belts.
   let mountain=0;MOUNTAIN_RANGES.forEach(range=>{for(let k=0;k<range.length-1;k++){const [ax,ay]=range[k],[bx,by]=range[k+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy))),dist=Math.hypot(px-(ax+t*dx),py-(ay+t*dy));mountain=Math.max(mountain,Math.exp(-(dist*dist)/(2*24*24)))}});
-  h=.22+broad*.075+fine*.035+detail*.012+mountain*.66;
-  h=Math.max(.18,Math.min(1,h));
+  // Elevation is tied to distance from the actual coastline: shallow shelves rise
+  // gradually into low coastal plains, inland plateaus and mountain systems.
+  let coastDistance=999;for(const poly of LAND_SHAPES){for(let k=0;k<poly.length;k++){const [ax,ay]=poly[k],[bx,by]=poly[(k+1)%poly.length],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));coastDistance=Math.min(coastDistance,Math.hypot(px-(ax+t*dx),py-(ay+t*dy)))}}
+  const inland=smooth(Math.min(1,coastDistance/170));
+  const plateau=Math.max(0,broad-.43)*.19;
+  const valley=Math.max(0,.38-fine)*.045;
+  h=.12+inland*.23+broad*.11+fine*.045+detail*.014+plateau-valley+mountain*.58;
+  h=Math.max(.10,Math.min(1,h));
  }
  const v=land?Math.round(54+h*201):Math.round(valueNoise(px,py,90,91)*13);
  heightImage.data[idx]=v;heightImage.data[idx+1]=v;heightImage.data[idx+2]=v;heightImage.data[idx+3]=255;
@@ -119,7 +125,7 @@ hctx.putImageData(heightImage,0,0);
 const heightMap=new THREE.CanvasTexture(heightCanvas);heightMap.colorSpace=THREE.NoColorSpace;heightMap.wrapS=THREE.RepeatWrapping;heightMap.wrapT=THREE.ClampToEdgeWrapping;heightMap.anisotropy=16;
 const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=16;
 const planetGroup=new THREE.Group();
-const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:.96,metalness:0,bumpMap:heightMap,bumpScale:.045,displacementMap:heightMap,displacementScale:.042,displacementBias:-.008});
+const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:.96,metalness:0,bumpMap:heightMap,bumpScale:.065,displacementMap:heightMap,displacementScale:.065,displacementBias:-.012});
 const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial);planetGroup.add(planet);
 // Administrative borders are independent transparent layers, revealed progressively as the player zooms in.
 const makeBorderTexture=(draw)=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const g=c.getContext('2d');draw(g);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;return t};
