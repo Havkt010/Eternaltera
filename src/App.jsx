@@ -174,7 +174,7 @@ const seaBorderTexture=makeBorderTexture(g=>{
  const clipSeaHalfPlane=(poly,nx,ny,c)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=a[0]*nx+a[1]*ny-c,db=b[0]*nx+b[1]*ny-c,ina=da<=0,inb=db<=0;if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out};
  seaSites.forEach((p,i)=>{
   let cell=[[0,0],[2048,0],[2048,1024],[0,1024]];
-  seaSites.forEach((q,j)=>{if(i===j||!cell.length)return;const nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipSeaHalfPlane(cell,nx,ny,c)});
+  seaSites.forEach((q,j)=>{if(!cell.length)return;for(const shift of [-2048,0,2048]){if(i===j&&shift===0)continue;const qx=q[0]+shift,nx=qx-p[0],ny=q[1]-p[1],c=(qx*qx+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipSeaHalfPlane(cell,nx,ny,c);if(!cell.length)break}});
   let twice=0;for(let k=0;k<cell.length;k++){const a=cell[k],b=cell[(k+1)%cell.length];twice+=a[0]*b[1]-b[0]*a[1];const ax=Math.round(a[0]*10)/10,ay=Math.round(a[1]*10)/10,bx=Math.round(b[0]*10)/10,by=Math.round(b[1]*10)/10,ka=ax+','+ay,kb=bx+','+by,key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!seaCellEdges.has(key))seaCellEdges.set(key,{a,b,owners:[]});seaCellEdges.get(key).owners.push(i)}
   seaCellAreas[i]=Math.abs(twice)/2;
   seaTerritories.push({id:i+1,name:'Pelagic Sea '+String(i+1).padStart(3,'0'),site:p,shapeIndex:-1,territoryType:'Maritime territory',planarArea:seaCellAreas[i],areaKm2:0});
