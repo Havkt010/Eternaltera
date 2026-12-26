@@ -118,9 +118,21 @@ renderer.domElement.addEventListener('click',handleGlobeClick);
 // Administrative borders are independent transparent layers, revealed progressively as the player zooms in.
 const makeBorderTexture=(draw)=>{const c=document.createElement('canvas');c.width=4096;c.height=2048;const g=c.getContext('2d');g.scale(2,2);draw(g);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t};
 const drawEdges=(g,predicate,color,width)=>{g.save();g.beginPath();LAND_SHAPES.forEach(poly=>{g.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>g.lineTo(x,y));g.closePath()});g.clip();g.beginPath();sharedEdges.forEach(edge=>{const owners=[...new Set(edge.sites)];if(owners.length!==2)return;const [a,b]=owners;if(!predicate(a,b))return;const [x1,y1]=edge.a,[x2,y2]=edge.b,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;const p=sites[a],q=sites[b],siteGap=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len>Math.min(54,Math.max(26,siteGap*1.65)))return;const bend=Math.min(.9,len*.008);const sign=((Math.round(x1+x2+y1+y2)*17)%2)?1:-1;const mx=(x1+x2)/2-(dy/len)*bend*sign,my=(y1+y2)/2+(dx/len)*bend*sign;g.moveTo(x1,y1);g.quadraticCurveTo(mx,my,x2,y2)});g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';g.stroke();g.restore()};
+const landBorderTexture=makeBorderTexture(g=>drawEdges(g,()=>true,'rgba(20,28,27,.88)',.78));
+const seaBorderTexture=makeBorderTexture(g=>{
+ // Separate coastline overlay: crisp white lines mark the boundary between land and ocean.
+ g.save();g.lineJoin='round';g.lineCap='round';
+ LAND_SHAPES.forEach(poly=>{
+  g.beginPath();poly.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+  g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=3.2;g.stroke();
+  g.strokeStyle='rgba(255,255,255,.96)';g.lineWidth=1.15;g.stroke();
+ });
+ g.restore();
+});
 const borderLayers=[
- {distance:5.8,radius:1.001,texture:makeBorderTexture(g=>drawEdges(g,()=>true,'rgba(20,28,27,.84)',.72))}
-].map(layer=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(layer.radius,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
+ {distance:5.8,radius:1.001,texture:landBorderTexture},
+ {distance:5.8,radius:1.0018,texture:seaBorderTexture}
+].map(layer=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
 // Thin, sparse weather systems: high-altitude cloud wisps over a dry, cold atmosphere.
 // Geographic data overlays: fictional district/resource/volcano coordinates on the same equirectangular atlas.
 // A sparse cloud veil and thin atmospheric shell complete the new world.
