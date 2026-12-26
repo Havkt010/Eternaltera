@@ -11,7 +11,8 @@ const LAND_SHAPES=[
  [[1005,470],[1085,425],[1170,445],[1245,510],[1260,600],[1215,690],[1150,765],[1070,805],[1015,745],[975,665],[960,570]],
  [[1390,235],[1470,185],[1575,195],[1665,245],[1735,315],[1710,385],[1630,415],[1550,395],[1485,350],[1415,325]],
  [[1470,605],[1535,560],[1610,580],[1660,640],[1640,715],[1570,760],[1500,725]]
-].map((poly,i)=>{const r=random(4200+i*83),cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cy=poly.reduce((a,p)=>a+p[1],0)/poly.length;return poly.map(([x,y])=>[cx+(x-cx)*1.08+(r()-.5)*32,cy+(y-cy)*1.08+(r()-.5)*28])}).concat((()=>{const clusters=[[650,350],[735,790],[1290,330],[1320,865],[350,700],[1780,500],[710,145],[900,915],[1850,850]];const islands=[];clusters.forEach(([cx,cy],g)=>{const r=random(9100+g*37);for(let n=0;n<5;n++){const x=cx+(r()-.5)*125,y=cy+(r()-.5)*95,rx=7+r()*12,ry=5+r()*9,sides=6+Math.floor(r()*4),poly=[];for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,rough=.72+r()*.55;poly.push([x+Math.cos(a)*rx*rough,y+Math.sin(a)*ry*rough])}islands.push(poly)}});return islands})());
+].map((poly,i)=>{const r=random(4200+i*83),cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cy=poly.reduce((a,p)=>a+p[1],0)/poly.length;return poly.map(([x,y])=>[cx+(x-cx)*1.08+(r()-.5)*32,cy+(y-cy)*1.08+(r()-.5)*28])}).concat((()=>{const clusters=[[650,350],[735,790],[1290,330],[1320,865],[350,700],[1780,500],[710,145],[900,915],[1850,850]];const islands=[];clusters.forEach(([cx,cy],g)=>{const r=random(9100+g*37);for(let n=0;n<4;n++){const x=cx+(r()-.5)*125,y=cy+(r()-.5)*95,rx=7+r()*12,ry=5+r()*9,sides=6+Math.floor(r()*4),poly=[];for(let k=0;k<sides;k++){const a=k*Math.PI*2/sides,rough=.72+r()*.55;poly.push([x+Math.cos(a)*rx*rough,y+Math.sin(a)*ry*rough])}islands.push(poly)}});return islands})());
+const LAND_BOUNDS=LAND_SHAPES.map(poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minY:Math.min(...poly.map(p=>p[1])),maxY:Math.max(...poly.map(p=>p[1]))}));
 const CONTINENT_SHAPES=[[0,1],[2],[3],[4,5]];
 const TERRITORIES=[];
 function Globe({select,reset}){const ref=useRef(null),controlsRef=useRef(null);useEffect(()=>{const el=ref.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,el.clientWidth/el.clientHeight,.1,100);camera.position.z=3.2;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);el.appendChild(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=false;controls.minDistance=1.7;controls.maxDistance=5;controlsRef.current={camera,controls};scene.add(new THREE.AmbientLight(0xa9b9c4,1.35));const light=new THREE.DirectionalLight(0xd5e0e5,2.4);light.position.set(3,2,4);scene.add(light);const fill=new THREE.PointLight(0x718995,8);fill.position.set(-3,-1,-3);scene.add(fill);
@@ -47,7 +48,7 @@ for(let i=0;i<3600;i++){
 }
 // Exactly 7,650 irregular administrative territories. Voronoi-like cells are clipped to the natural coastlines.
 const pointInPolygon=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}return inside};
-const isLand=(x,y)=>LAND_SHAPES.some(poly=>pointInPolygon(x,y,poly));
+const isLand=(x,y)=>{for(let i=0;i<LAND_SHAPES.length;i++){const b=LAND_BOUNDS[i];if(x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY&&pointInPolygon(x,y,LAND_SHAPES[i]))return true}return false};
 let candidates=[];
 for(const pitch of [6.6,6.4,6.2]){
  candidates=[];const cols=Math.ceil(2048/pitch),rows=Math.ceil(1024/pitch),jitter=random(7650+Math.round(pitch*100));
