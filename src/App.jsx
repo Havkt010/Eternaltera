@@ -16,31 +16,65 @@ const CONTINENT_SHAPES=[[0,1],[2],[3],[4,5]];
 const TERRITORIES=[];
 function Globe({select,reset}){const ref=useRef(null),controlsRef=useRef(null);useEffect(()=>{const el=ref.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,el.clientWidth/el.clientHeight,.1,100);camera.position.z=3.2;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);el.appendChild(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=false;controls.minDistance=1.7;controls.maxDistance=5;controlsRef.current={camera,controls};scene.add(new THREE.AmbientLight(0xa9b9c4,1.35));const light=new THREE.DirectionalLight(0xd5e0e5,2.4);light.position.set(3,2,4);scene.add(light);const fill=new THREE.PointLight(0x718995,8);fill.position.set(-3,-1,-3);scene.add(fill);
 const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;const ctx=canvas.getContext('2d');const ocean=ctx.createLinearGradient(0,0,2048,1024);ocean.addColorStop(0,'#172b35');ocean.addColorStop(.48,'#263b43');ocean.addColorStop(1,'#101e27');ctx.fillStyle=ocean;ctx.fillRect(0,0,2048,1024);
-LAND_SHAPES.forEach((poly,i)=>{ctx.beginPath();poly.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();const g=ctx.createLinearGradient(0,poly[0][1],0,850);g.addColorStop(0,'#77766b');g.addColorStop(.55,'#595b55');g.addColorStop(1,'#393f3d');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#929084';ctx.lineWidth=5;ctx.stroke();ctx.save();ctx.clip();for(let k=0;k<950;k++){const x=Math.random()*2048,y=Math.random()*1024;ctx.fillStyle=k%3===0?'rgba(205,197,172,.08)':'rgba(8,12,13,.10)';ctx.beginPath();ctx.ellipse(x,y,4+Math.random()*34,2+Math.random()*12,Math.random()*Math.PI,0,Math.PI*2);ctx.fill()}ctx.restore()});
-for(let i=0;i<1100;i++){const x=Math.random()*2048,y=Math.random()*1024;ctx.fillStyle=i%2?'rgba(190,198,194,.035)':'rgba(0,0,0,.055)';ctx.beginPath();ctx.ellipse(x,y,12+Math.random()*70,2+Math.random()*8,Math.random()*Math.PI,0,Math.PI*2);ctx.fill()}
-// Generate exactly 7,650 land territories using an irregular, jittered grid clipped to natural landmasses.
+// High-detail barren planetary surface: layered mineral colour, dry basins, ridges and subtle ocean bathymetry.
+LAND_SHAPES.forEach((poly,i)=>{
+ ctx.beginPath();poly.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+ const g=ctx.createLinearGradient(0,poly[0][1],0,900);
+ g.addColorStop(0,'#a49a83');g.addColorStop(.28,'#817a68');g.addColorStop(.62,'#625f55');g.addColorStop(1,'#414743');
+ ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#aaa18d';ctx.lineWidth=4;ctx.stroke();
+ ctx.save();ctx.clip();
+ const noise=random(8120+i*97);
+ for(let k=0;k<9500;k++){
+  const x=Math.random()*2048,y=Math.random()*1024,shade=noise();
+  ctx.fillStyle=shade>.52?'rgba(210,190,151,.075)':'rgba(12,20,20,.085)';
+  ctx.beginPath();ctx.ellipse(x,y,2+noise()*30,1+noise()*11,noise()*Math.PI,0,Math.PI*2);ctx.fill();
+ }
+ // Dry mountain chains and eroded highlands.
+ for(let ridge=0;ridge<7;ridge++){
+  const x0=poly.reduce((a,p)=>a+p[0],0)/poly.length+(noise()-.5)*240;
+  const y0=poly.reduce((a,p)=>a+p[1],0)/poly.length+(noise()-.5)*260;
+  ctx.beginPath();ctx.moveTo(x0-110,y0+70);
+  for(let t=0;t<=12;t++){const x=x0-110+t*19;ctx.lineTo(x,y0+Math.sin(t*.8+ridge)*22+(noise()-.5)*35)}
+  ctx.strokeStyle='rgba(31,37,34,.22)';ctx.lineWidth=3+noise()*5;ctx.stroke();
+  ctx.strokeStyle='rgba(213,199,166,.16)';ctx.lineWidth=1;ctx.stroke();
+ }
+ ctx.restore();
+});
+for(let i=0;i<3600;i++){
+ const x=Math.random()*2048,y=Math.random()*1024;
+ ctx.fillStyle=i%3?'rgba(138,158,161,.035)':'rgba(0,8,15,.10)';
+ ctx.beginPath();ctx.ellipse(x,y,18+Math.random()*100,2+Math.random()*10,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
+}
+// Exactly 7,650 irregular administrative territories. Voronoi-like cells are clipped to the natural coastlines.
 const pointInPolygon=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}return inside};
 const isLand=(x,y)=>LAND_SHAPES.some(poly=>pointInPolygon(x,y,poly));
-let territoryCells=[],territoryPitch=6.6;
+let candidates=[];
 for(const pitch of [6.6,6.4,6.2]){
- const cols=Math.ceil(2048/pitch),rows=Math.ceil(1024/pitch),nodes=[];
- const jitter=random(7650+Math.round(pitch*100));
- for(let yy=0;yy<=rows;yy++){nodes[yy]=[];for(let xx=0;xx<=cols;xx++){nodes[yy][xx]=[xx*pitch+(jitter()-.5)*.72,yy*pitch+(jitter()-.5)*.72]}}
- const cells=[];
+ candidates=[];const cols=Math.ceil(2048/pitch),rows=Math.ceil(1024/pitch),jitter=random(7650+Math.round(pitch*100));
+ const nodes=Array.from({length:rows+1},(_,yy)=>Array.from({length:cols+1},(_,xx)=>[xx*pitch+(jitter()-.5)*.8,yy*pitch+(jitter()-.5)*.8]));
  for(let yy=0;yy<rows;yy++)for(let xx=0;xx<cols;xx++){
-  const a=nodes[yy][xx],b=nodes[yy][xx+1],c=nodes[yy+1][xx+1],d=nodes[yy+1][xx];
-  const cx=(a[0]+b[0]+c[0]+d[0])/4,cy=(a[1]+b[1]+c[1]+d[1])/4;
-  if(isLand(cx,cy))cells.push([a,b,c,d]);
+  const a=nodes[yy][xx],b=nodes[yy][xx+1],c=nodes[yy+1][xx+1],d=nodes[yy+1][xx],cx=(a[0]+b[0]+c[0]+d[0])/4,cy=(a[1]+b[1]+c[1]+d[1])/4;
+  if(isLand(cx,cy))candidates.push([cx,cy]);
  }
- if(cells.length>=7650){territoryCells=cells;territoryPitch=pitch;break}
+ if(candidates.length>=7650)break;
 }
-if(territoryCells.length>7650){
- const chooser=random(765000);for(let i=territoryCells.length-1;i>0;i--){const j=Math.floor(chooser()*(i+1));[territoryCells[i],territoryCells[j]]=[territoryCells[j],territoryCells[i]]}
- territoryCells=territoryCells.slice(0,7650);
-}
+const sites=[];
+for(let i=0;i<7650;i++){const p=candidates[Math.min(candidates.length-1,Math.floor((i+.5)*candidates.length/7650))];if(p)sites.push(p)}
+const bucketSize=48,buckets=new Map();
+sites.forEach((p,i)=>{const key=Math.floor(p[0]/bucketSize)+','+Math.floor(p[1]/bucketSize);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(i)});
+const clipHalfPlane=(poly,nx,ny,c)=>{
+ const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=a[0]*nx+a[1]*ny-c,db=b[0]*nx+b[1]*ny-c,ina=da<=0,inb=db<=0;
+ if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}
+ return out;
+};
 ctx.save();ctx.beginPath();LAND_SHAPES.forEach(poly=>{ctx.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath()});ctx.clip();
-ctx.beginPath();territoryCells.forEach(cell=>{ctx.moveTo(cell[0][0],cell[0][1]);cell.slice(1).forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath()});
-ctx.strokeStyle='rgba(20,27,27,.72)';ctx.lineWidth=.72;ctx.stroke();
+sites.forEach((p,i)=>{
+ const bx=Math.floor(p[0]/bucketSize),by=Math.floor(p[1]/bucketSize),near=[];
+ for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const arr=buckets.get((bx+ox)+','+(by+oy));if(arr)arr.forEach(j=>{if(j!==i){const q=sites[j],dx=q[0]-p[0],dy=q[1]-p[1];near.push([dx*dx+dy*dy,j])}})}
+ near.sort((a,b)=>a[0]-b[0]);let cell=[[0,0],[2048,0],[2048,1024],[0,1024]];
+ for(let k=0;k<Math.min(22,near.length)&&cell.length;k++){const q=sites[near[k][1]],nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipHalfPlane(cell,nx,ny,c)}
+ if(cell.length>2){ctx.beginPath();ctx.moveTo(cell[0][0],cell[0][1]);cell.slice(1).forEach(v=>ctx.lineTo(v[0],v[1]));ctx.closePath();ctx.strokeStyle='rgba(23,29,28,.82)';ctx.lineWidth=1.15;ctx.stroke()}
+});
 ctx.restore();
 const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const planetGroup=new THREE.Group();const planet=new THREE.Mesh(new THREE.SphereGeometry(1,128,128),new THREE.MeshStandardMaterial({map:texture,roughness:1,metalness:0}));planetGroup.add(planet);planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.045,64,64),new THREE.MeshBasicMaterial({color:0x71808a,side:THREE.BackSide,transparent:true,opacity:.13})));scene.add(planetGroup);
 const DAY_LENGTH_SECONDS=6*60*60,ANGULAR_SPEED=(Math.PI*2)/DAY_LENGTH_SECONDS;let lastTime=Date.now(),id;const animate=()=>{id=requestAnimationFrame(animate);const now=Date.now(),delta=Math.max(0,(now-lastTime)/1000);lastTime=now;planetGroup.rotation.y=(planetGroup.rotation.y+delta*ANGULAR_SPEED)%(Math.PI*2);controls.update();renderer.render(scene,camera)};animate();const resize=new ResizeObserver(()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)});resize.observe(el);return()=>{cancelAnimationFrame(id);resize.disconnect();controls.dispose();renderer.dispose();el.removeChild(renderer.domElement)}},[]);useEffect(()=>{if(controlsRef.current){controlsRef.current.camera.position.set(0,0,3.2);controlsRef.current.controls.reset()}},[reset]);return <div className="globe" ref={ref}><small>DRAG TO ROTATE · SCROLL TO ZOOM</small></div>}
