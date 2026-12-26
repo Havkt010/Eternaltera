@@ -41,41 +41,31 @@ const REMOTE_ISLANDS=[];
 function ringPoint(r){const seg=Math.floor(r()*RING_ARC.length),a=RING_ARC[seg],b=RING_ARC[(seg+1)%RING_ARC.length],t=r(),wrap=((b[1]-a[1]+540)%360)-180;return [a[0]+(b[0]-a[0])*t+(r()-.5)*5,((a[1]+wrap*t+(r()-.5)*6+540)%360)-180]}
 function wrapLon(lon){return ((lon+540)%360)-180}
 function terrainAt(lat,lon){
- let nearest=999,segment=0;
- for(let i=0;i<RING_ARC.length-1;i++){
-  const a=RING_ARC[i],b=RING_ARC[i+1],cosLat=THREE_UNUSED(lat),dx=wrapLon(b[1]-a[1])*cosLat,dy=b[0]-a[0];
-  const px=wrapLon(lon-a[1])*cosLat,py=lat-a[0],t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));
-  const d=Math.hypot(px-t*dx,py-t*dy);if(d<nearest){nearest=d;segment=i}
- }
- const n=2.1*Math.sin(lat*.31+lon*.17)+1.5*Math.cos(lon*.27-lat*.19)+.8*Math.sin((lat+lon)*.73);
- // Five separated continental cores. The ocean floor remains below sea level between them.
- let h=-22+n*.32;
- const continentalCenters=[[-5,-92,28,40],[30,-145,22,29],[8,30,25,35],[-32,105,24,36],[-48,-18,19,29]];
- for(const [cl,co,sy,sx] of continentalCenters){
-  const dy=(lat-cl)/sy,dx=wrapLon(lon-co)*Math.cos(lat*Math.PI/180)/sx;
+ // A fresh Earth-like arrangement: broad continental plates with naturally broken coasts.
+ const centers=[[-8,-112,31,43],[42,-38,25,37],[12,72,31,48],[-30,145,24,38],[-42,-25,17,27],[67,155,11,24]];
+ const wave=2.8*Math.sin(lat*.19+lon*.13)+2.1*Math.cos(lon*.23-lat*.17)+1.2*Math.sin((lat-lon)*.41)+.8*Math.cos(lat*.67+lon*.31);
+ let height=-25+wave*.22;
+ for(let i=0;i<centers.length;i++){
+  const [cl,co,sy,sx]=centers[i];
+  const dx=wrapLon(lon-co)*Math.cos(lat*Math.PI/180)/sx,dy=(lat-cl)/sy;
   const angle=Math.atan2(dy,dx);
-  const tipRadius=1+.27*Math.cos(3*angle+.35)+.15*Math.cos(5*angle-.6)+.09*Math.sin(2*angle);
-  const d=Math.sqrt(dx*dx+dy*dy)/tipRadius;
-  h=Math.max(h,22-d*30+n*.28);
+  const coast=1+.16*Math.sin(angle*3+i*1.7)+.11*Math.cos(angle*5-i)+.07*Math.sin(angle*8+i*.6);
+  const d=Math.sqrt(dx*dx+dy*dy)/coast;
+  const detail=wave+1.4*Math.sin(lon*.51+i*2.1)*Math.cos(lat*.37-i);
+  height=Math.max(height,25-d*31+detail*.42);
  }
- // Narrow sea channels deepen the gaps between neighboring landmasses.
- const straits=[[-8,-80],[8,126],[35,148],[-35,150],[-48,-75],[12,-132],[-22,38],[48,25]];
- for(const [sl,so] of straits){const d=Math.hypot(lat-sl,wrapLon(lon-so)*Math.cos(lat*Math.PI/180));h-=Math.max(0,1-d/4.2)*17}
- // Randomized island groups: curved, broken chains and scattered clusters around each continent.
+ // Long, fragmented island arcs and volcanic uplands; no political or plate boundaries.
  for(const island of ARCHIPELAGO_ISLANDS){
-  const dy=lat-island.lat,dx=wrapLon(lon-island.lon)*Math.cos(lat*Math.PI/180);
-  const d=Math.hypot(dx,dy);
-  h=Math.max(h,island.peak-d*island.slope);
+  const dx=wrapLon(lon-island.lon)*Math.cos(lat*Math.PI/180),dy=lat-island.lat;
+  height=Math.max(height,island.peak-Math.hypot(dx,dy)*island.slope);
  }
- // Small isolated seamounts add extra remote islets without joining the continents.
  for(const island of REMOTE_ISLANDS){
   const d=Math.hypot(lat-island.lat,wrapLon(lon-island.lon)*Math.cos(lat*Math.PI/180));
-  h=Math.max(h,island.peak-d*island.slope);
+  height=Math.max(height,island.peak-d*island.slope);
  }
- // Raised coastal spurs create pointed capes and narrow peninsulas.
- const capes=[[-32,-76],[18,-104],[42,150],[-12,138],[5,-12]];
- for(const [cl,co] of capes){const d=Math.hypot(lat-cl,wrapLon(lon-co)*Math.cos(lat*Math.PI/180));h+=Math.max(0,1-d/5)*7}
- return {height:h,segment};
+ // Broad underwater shelves and shallow continental margins.
+ if(height<0 && height>-7) height+=1.5*Math.sin(lon*.8+lat*.5);
+ return {height,segment:0};
 }
 function THREE_UNUSED(lat){return Math.cos(lat*Math.PI/180)}
 function randomTerrainPoint(r,wantLand){
@@ -143,7 +133,7 @@ function Globe({select,reset}){
     for(let lon=Math.floor(left/step)*step;lon<=right;lon+=step){
      const ll=((lon+180)%360+360)%360-180,e=terrainAt(lat,ll),n=Math.sin(lat*.31+ll*.17)*.5+Math.cos(ll*.27-lat*.19)*.3;
      let c;if(e.height>0){const v=e.height+n*2.5;c=v<3?[179,159,119]:v<9?[158,137,99]:v<17?[137,119,91]:v<26?[120,112,94]:[151,145,132];}
-     else{const dep=-e.height;c=dep<4?[49,103,119]:dep<12?[26,72,96]:dep<22?[15,49,73]:[8,30,49];}
+     else{const dep=-e.height;c=dep<4?[91,111,116]:dep<12?[54,77,87]:dep<22?[34,55,68]:[20,37,51];}
      const p=project(lon,lat);ctx.fillStyle='rgb('+c.map(v=>Math.max(0,Math.min(255,Math.round(v+n*5)))).join(',')+')';
      const pw=Math.max(1.2,w*step/360*s+1),ph=Math.max(1.2,h*step/180*s+1);ctx.fillRect(p.x,p.y,pw,ph);
     }
@@ -156,7 +146,7 @@ function Globe({select,reset}){
    ctx.strokeStyle='#d08e56';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();RING_ARC.forEach((q,i)=>{const p=project(q[1],q[0]);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)});ctx.stroke();ctx.setLineDash([]);
    CAPITALS.forEach(cap=>{const p=project(cap.lon,cap.lat);if(p.x<0||p.x>w||p.y<0||p.y>h)return;ctx.fillStyle='#f4d08f';ctx.beginPath();ctx.arc(p.x,p.y,4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#101b24';ctx.lineWidth=2;ctx.stroke();if(s>=.85){ctx.font='600 10px Inter,Arial';ctx.fillStyle='#f4d8a8';ctx.fillText(cap.name,p.x+7,p.y-7)}});
    if(selected.current){const p=project(selected.current.lon,selected.current.lat);ctx.strokeStyle='#fff0bd';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.stroke()}
-   ctx.fillStyle='#d8c39e';ctx.font='600 10px Inter,Arial';ctx.fillText('EQUIRECTANGULAR STRATEGIC PROJECTION',14,h-16);
+   ctx.fillStyle='#d8c39e';ctx.font='600 10px Inter,Arial';ctx.fillText('BARREN PLANET · EQUIRECTANGULAR MAP',14,h-16);
    ctx.fillStyle='#8ea5b3';ctx.fillText('ZOOM '+s.toFixed(2)+'×',w-95,h-16);
   };
   drawRef.current=draw;const resize=new ResizeObserver(draw);resize.observe(el);
@@ -170,4 +160,4 @@ function Globe({select,reset}){
  useEffect(()=>{view.current={x:0,y:0,scale:1};selected.current=null;drawRef.current?.()},[reset]);
  return <div className="globe map2d"><canvas ref={ref} aria-label="Peta strategis 2D Eternaltera yang menampilkan daratan, lautan, dan lima ibu kota"/><small>DRAG TO PAN · SCROLL TO ZOOM · SELECT A CAPITAL</small></div>
 }
-export default function App(){const[chosen,setChosen]=useState(CAPITALS[0]),[reset,setReset]=useState(0),[profile,setProfile]=useState(()=>JSON.parse(localStorage.getItem('et-profile')||'{"name":"New Explorer","bio":"Mapping the unknown."}')),[edit,setEdit]=useState(false),[draft,setDraft]=useState(profile);const choose=t=>setChosen(t);return <main><style>{MMO_CSS}</style><header><div className="brand"><Compass/><div><b>ETERNALTERA</b><small>2D GEOPOLITICAL STRATEGY</small></div></div><span className="status">● SERVER ONLINE &nbsp; · &nbsp; SEASON 01: THE FRONTIER</span><button onClick={()=>{setDraft(profile);setEdit(true)}}><UserRound size={16}/>{profile.name}</button></header><section className="intro"><div><label><Compass size={14}/> ETERNALTERA MMO · GRAND STRATEGY</label><h1>Conquer the <i>unknown.</i></h1><p>A living geopolitical world.</p></div><strong>05<small>CAPITAL CITIES</small></strong></section><section className="layout"><aside><h3>COMMAND CENTER <em>ONLINE</em></h3><p className="note">Unpartitioned natural geography: continuous landmasses and open oceans, without political or territorial borders.</p><h3>WORLD REGIONS <em>05</em></h3>{CONTINENTS.map((c,i)=><div className="continent" key={c[0]}><small>0{i+1}</small>{c[0]}<i/></div>)}<h3>MAJOR CAPITALS <em>05</em></h3>{CAPITALS.map((cap,i)=><div className="continent" key={cap.name}><small>0{i+1}</small><span>{cap.name}<small style={{display:'block',marginLeft:0}}>{cap.continent}</small></span><i/></div>)}<h3>MAP LEGEND</h3><p className="legend">● Land <span>● Ocean</span></p><p className="legend">● Capital city</p><div className="profile"><div><UserRound/><b>{profile.name}</b><button onClick={()=>{setDraft(profile);setEdit(true)}}><Edit3 size={13}/></button></div><p>{profile.bio}</p><small>RANK PATHFINDER · DISCOVERIES 0</small></div></aside><section className="map"><div className="maptitle"><div><label>2D STRATEGIC MAP · LIVE SERVER</label><h2>World Command</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div><Globe select={choose} reset={reset}/><footer>WORLD SIMULATION ACTIVE <span>CONTINENTS · OPEN OCEANS · 5 CAPITALS</span> DIPLOMACY NETWORK ONLINE</footer></section><aside className="details"><h3>INTELLIGENCE REPORT</h3><label>⌖ SELECTED CAPITAL</label><h2>{chosen.name}</h2><code>{chosen.continent} · ETERNALTERA</code><hr/>{[['CLASSIFICATION','Capital city'],['CONTINENT',chosen.continent],['LATITUDE',chosen.lat+'°'],['LONGITUDE',chosen.lon+'°']].map(x=><div className="row" key={x[0]}><small>{x[0]}</small><b>{x[1]}</b></div>)}<hr/><p className="note">A procedural arid world shaped by an elevated Ring of Fire. Coastal elevation forms irregular capes, narrow straits, peninsulas and island chains. Select a capital marker to inspect its location.</p><div className="verified">INTEL STATUS <b>RECON DATA · ET-CORE</b></div></aside></section><footer className="bottom">ETERNALTERA MMO © 2026 <span>EXPLORE · EXPAND · EXPLOIT · EXTERMINATE</span><span>SEASON 01</span></footer>{edit&&<div className="modal"><form onSubmit={e=>{e.preventDefault();setProfile(draft);localStorage.setItem('et-profile',JSON.stringify(draft));setEdit(false)}}><h3>EDIT EXPLORER PROFILE</h3><label>DISPLAY NAME<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>PROFILE BIO<textarea value={draft.bio} onChange={e=>setDraft({...draft,bio:e.target.value})}/></label><div><button type="button" onClick={()=>setEdit(false)}>CANCEL</button><button className="save">SAVE PROFILE</button></div></form></div>}</main>}
+export default function App(){const[chosen,setChosen]=useState(CAPITALS[0]),[reset,setReset]=useState(0),[profile,setProfile]=useState(()=>JSON.parse(localStorage.getItem('et-profile')||'{"name":"New Explorer","bio":"Mapping the unknown."}')),[edit,setEdit]=useState(false),[draft,setDraft]=useState(profile);const choose=t=>setChosen(t);return <main><style>{MMO_CSS}</style><header><div className="brand"><Compass/><div><b>ETERNALTERA</b><small>BARREN PLANET · WORLD ATLAS</small></div></div><span className="status">● SERVER ONLINE &nbsp; · &nbsp; SEASON 01: THE FRONTIER</span><button onClick={()=>{setDraft(profile);setEdit(true)}}><UserRound size={16}/>{profile.name}</button></header><section className="intro"><div><label><Compass size={14}/> ETERNALTERA · BARREN WORLD ATLAS</label><h1>Conquer the <i>unknown.</i></h1><p>A living geopolitical world.</p></div><strong>05<small>CAPITAL CITIES</small></strong></section><section className="layout"><aside><h3>COMMAND CENTER <em>ONLINE</em></h3><p className="note">Fresh planetary geography: Earth-like continental shapes, island chains, rugged highlands and open oceans on a dry, barren world.</p><h3>WORLD REGIONS <em>05</em></h3>{CONTINENTS.map((c,i)=><div className="continent" key={c[0]}><small>0{i+1}</small>{c[0]}<i/></div>)}<h3>MAJOR CAPITALS <em>05</em></h3>{CAPITALS.map((cap,i)=><div className="continent" key={cap.name}><small>0{i+1}</small><span>{cap.name}<small style={{display:'block',marginLeft:0}}>{cap.continent}</small></span><i/></div>)}<h3>MAP LEGEND</h3><p className="legend">● Barren land <span>● Deep ocean</span></p><p className="legend">● Capital city</p><div className="profile"><div><UserRound/><b>{profile.name}</b><button onClick={()=>{setDraft(profile);setEdit(true)}}><Edit3 size={13}/></button></div><p>{profile.bio}</p><small>RANK PATHFINDER · DISCOVERIES 0</small></div></aside><section className="map"><div className="maptitle"><div><label>2D STRATEGIC MAP · LIVE SERVER</label><h2>World Command</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div><Globe select={choose} reset={reset}/><footer>WORLD SIMULATION ACTIVE <span>CONTINENTS · OPEN OCEANS · 5 CAPITALS</span> DIPLOMACY NETWORK ONLINE</footer></section><aside className="details"><h3>INTELLIGENCE REPORT</h3><label>⌖ SELECTED CAPITAL</label><h2>{chosen.name}</h2><code>{chosen.continent} · ETERNALTERA</code><hr/>{[['CLASSIFICATION','Capital city'],['CONTINENT',chosen.continent],['LATITUDE',chosen.lat+'°'],['LONGITUDE',chosen.lon+'°']].map(x=><div className="row" key={x[0]}><small>{x[0]}</small><b>{x[1]}</b></div>)}<hr/><p className="note">A barren terrestrial planet with broad Earth-like continents, fractured coastlines, island arcs, high mountain belts and deep oceans. The surface is dry, rocky and largely lifeless. Select a capital marker to inspect its location.</p><div className="verified">INTEL STATUS <b>RECON DATA · ET-CORE</b></div></aside></section><footer className="bottom">ETERNALTERA MMO © 2026 <span>EXPLORE · EXPAND · EXPLOIT · EXTERMINATE</span><span>SEASON 01</span></footer>{edit&&<div className="modal"><form onSubmit={e=>{e.preventDefault();setProfile(draft);localStorage.setItem('et-profile',JSON.stringify(draft));setEdit(false)}}><h3>EDIT EXPLORER PROFILE</h3><label>DISPLAY NAME<input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label><label>PROFILE BIO<textarea value={draft.bio} onChange={e=>setDraft({...draft,bio:e.target.value})}/></label><div><button type="button" onClick={()=>setEdit(false)}>CANCEL</button><button className="save">SAVE PROFILE</button></div></form></div>}</main>}
