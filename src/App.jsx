@@ -103,7 +103,7 @@ const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:.96,
 const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial);planetGroup.add(planet);
 // Administrative borders are independent transparent layers, revealed progressively as the player zooms in.
 const makeBorderTexture=(draw)=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const g=c.getContext('2d');draw(g);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;return t};
-const drawEdges=(g,predicate,color,width)=>{g.beginPath();sharedEdges.forEach(edge=>{if(edge.sites.length<2)return;const a=edge.sites[0],b=edge.sites[1];if(predicate(a,b)){g.moveTo(edge.a[0],edge.a[1]);g.lineTo(edge.b[0],edge.b[1])}});g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.stroke()};
+const drawEdges=(g,predicate,color,width)=>{g.save();g.beginPath();LAND_SHAPES.forEach(poly=>{g.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>g.lineTo(x,y));g.closePath()});g.clip();g.beginPath();sharedEdges.forEach(edge=>{if(edge.sites.length<2)return;const a=edge.sites[0],b=edge.sites[1];if(predicate(a,b)){g.moveTo(edge.a[0],edge.a[1]);g.lineTo(edge.b[0],edge.b[1])}});g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.stroke();g.restore()};
 const borderLayers=[
  {distance:5.8,radius:1.001,texture:makeBorderTexture(g=>drawEdges(g,()=>true,'rgba(20,28,27,.78)',.85))}
 ].map(layer=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(layer.radius,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
