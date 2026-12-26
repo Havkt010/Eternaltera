@@ -1,101 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Compass, Globe2, Layers3, LogOut, ShieldCheck, Sparkles } from 'lucide-react';
-
-export default function App() {
-  const [mode, setMode] = useState('login');
-  const [user, setUser] = useState(null);
-  const [checking, setChecking] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [form, setForm] = useState({ username: '', email: '', password: '', confirm: '' });
-
-  useEffect(() => {
-    fetch('/api/auth/me', { credentials: 'same-origin' })
-      .then(async r => r.ok ? r.json() : null)
-      .then(data => { if (data?.user) setUser(data.user); })
-      .catch(() => {})
-      .finally(() => setChecking(false));
-  }, []);
-
-  const update = (key) => (event) => setForm(current => ({ ...current, [key]: event.target.value }));
-  const switchMode = (next) => { setMode(next); setError(''); setForm({ username: '', email: '', password: '', confirm: '' }); };
-  const submit = async (event) => {
-    event.preventDefault(); setError('');
-    if (mode === 'register' && form.password !== form.confirm) { setError('Your passwords do not match.'); return; }
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/auth/${mode}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ name: form.username, email: form.email, password: form.password })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
-      setUser(data.user);
-    } catch (err) { setError(err.message || 'Unable to connect. Please try again.'); }
-    finally { setBusy(false); }
-  };
-  const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    setUser(null); switchMode('login');
-  };
-
-  if (checking) return <div className="loading-screen"><div className="brand-mark"><Globe2 size={23}/></div><span>INITIALIZING ETERNALTERA</span></div>;
-
-  if (!user) return (
-    <main className="auth-shell">
-      <div className="ambient ambient-one"/><div className="ambient ambient-two"/>
-      <header className="topbar">
-        <a className="wordmark" href="/"><span className="brand-mark"><Globe2 size={21}/></span><span>ETERNALTERA<small>THE WORLD, REIMAGINED</small></span></a>
-        <div className="secure-label"><ShieldCheck size={14}/> SECURE ACCESS</div>
-      </header>
-      <section className="auth-layout">
-        <div className="intro-panel">
-          <div className="eyebrow"><span className="eyebrow-line"/> A NEW WORLD AWAITS</div>
-          <h1>Build your place<br/>in a <em>new world.</em></h1>
-          <p>Enter Eternaltera — an evolving world shaped by its people, places, and possibilities.</p>
-          <div className="feature-stack">
-            <div className="feature"><span><Globe2 size={17}/></span><div><b>A world of your own</b><small>Discover a persistent, evolving world.</small></div></div>
-            <div className="feature"><span><Layers3 size={17}/></span><div><b>One connected experience</b><small>Your journey, saved to your account.</small></div></div>
-            <div className="feature"><span><ShieldCheck size={17}/></span><div><b>Private by design</b><small>Your account is protected by secure sign-in.</small></div></div>
-          </div>
-          <div className="orbit-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit-core"><Globe2 size={48}/></div><i className="orbit-dot dot-a"/><i className="orbit-dot dot-b"/></div>
-        </div>
-        <div className="auth-card">
-          <div className="card-kicker"><Sparkles size={14}/> YOUR JOURNEY STARTS HERE</div>
-          <h2>{mode === 'login' ? 'Welcome back.' : 'Create your account.'}</h2>
-          <p className="card-subtitle">{mode === 'login' ? 'Sign in to continue to Eternaltera.' : 'A few details and your world is ready.'}</p>
-          <div className="mode-tabs"><button className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>Sign in</button><button className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>Create account</button></div>
-          <form onSubmit={submit}>
-            {mode === 'register' && <label>USERNAME<input autoComplete="username" value={form.username} onChange={update('username')} placeholder="Choose a username" required minLength={2} maxLength={60}/></label>}
-            <label>EMAIL ADDRESS<input type="email" autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@example.com" required maxLength={254}/></label>
-            <label>PASSWORD<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={update('password')} placeholder={mode === 'login' ? 'Enter your password' : 'At least 10 characters'} required minLength={10} maxLength={72}/></label>
-            {mode === 'register' && <label>CONFIRM PASSWORD<input type="password" autoComplete="new-password" value={form.confirm} onChange={update('confirm')} placeholder="Enter your password again" required minLength={10} maxLength={72}/></label>}
-            {error && <div className="form-error" role="alert">{error}</div>}
-            <button className="submit-button" type="submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : mode === 'login' ? 'SIGN IN TO ETERNALTERA' : 'CREATE ACCOUNT'}<ArrowRight size={16}/></button>
-          </form>
-          <div className="form-foot"><ShieldCheck size={13}/> Your credentials are encrypted and stored securely.</div>
-          <p className="switch-copy">{mode === 'login' ? "New to Eternaltera?" : 'Already have an account?'} <button onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create an account' : 'Sign in'}</button></p>
-        </div>
-      </section>
-      <footer className="auth-footer"><span>© 2026 ETERNALTERA</span><span>AN INDEPENDENT WORLD PROJECT</span><span>ACCOUNT ACCESS</span></footer>
-    </main>
-  );
-
-  return (
-    <main className="dashboard-shell">
-      <header className="dashboard-topbar">
-        <a className="wordmark" href="/"><span className="brand-mark"><Globe2 size={21}/></span><span>ETERNALTERA<small>THE WORLD, REIMAGINED</small></span></a>
-        <div className="dashboard-actions"><span className="online-dot"/> <span className="user-email">{user.email}</span><button className="logout-button" onClick={logout}><LogOut size={15}/> Sign out</button></div>
-      </header>
-      <section className="dashboard-content">
-        <div className="dashboard-eyebrow"><span className="eyebrow-line"/> PERSONAL DASHBOARD</div>
-        <div className="welcome-row"><div><h1>Welcome to your<br/><em>world, {user.name.split(' ')[0]}.</em></h1><p>Your Eternaltera account is ready. This is the beginning of your journey.</p></div><div className="welcome-icon"><Compass size={35}/></div></div>
-        <div className="dashboard-grid">
-          <article className="world-card"><div className="world-card-top"><span><Globe2 size={16}/> YOUR WORLD</span><span className="status-pill"><i/> ACCOUNT ACTIVE</span></div><div className="world-visual"><div className="world-orbit world-orbit-one"/><div className="world-orbit world-orbit-two"/><div className="world-sphere"><Globe2 size={68}/></div><div className="world-star star-one"/><div className="world-star star-two"/><div className="world-star star-three"/></div><div className="world-card-bottom"><div><h2>A new chapter begins.</h2><p>Your world is waiting to be explored.</p></div><span className="coming-soon">WORLD SETUP · COMING SOON</span></div></article>
-          <aside className="account-card"><div className="account-icon">{user.name.slice(0,1).toUpperCase()}</div><div className="account-heading"><small>ACCOUNT PROFILE</small><h3>{user.name}</h3><p>{user.email}</p></div><div className="account-divider"/><div className="account-row"><span>ACCOUNT STATUS</span><b><i/> ACTIVE</b></div><div className="account-row"><span>MEMBER SINCE</span><b>{new Date(user.createdAt).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}</b></div><div className="account-row"><span>ACCESS</span><b>VERIFIED SESSION</b></div><div className="account-note"><ShieldCheck size={15}/> Your account and session are protected.</div></aside>
-        </div>
-        <div className="dashboard-bottom"><span><Sparkles size={14}/> THIS IS ONLY THE BEGINNING.</span><span>ETERNALTERA / DASHBOARD</span></div>
-      </section>
-    </main>
-  );
+import React,{useEffect,useState} from 'react';
+import {ArrowRight,Globe2,Layers3,LogOut,ShieldCheck,Sparkles,Orbit,ChevronDown,Compass,Users,Swords,FlaskConical,Coins,Radio,Search,Bell,Menu,X,Rocket,Zap,Map,Crown,Building2,CircleDot,Plus,ArrowUpRight,Activity} from 'lucide-react';
+const planets=[
+{id:'ET-01',name:'Eternaltera Prime',type:'Temperate terrestrial',status:'Colonized',pop:'8.42B',owner:'United Terran Accord',color:'blue',regions:1240,climate:'Temperate',resources:['Titanium','Water','Silicate'],desc:'The cradle of civilization and political center of the known system.'},
+{id:'ET-02',name:'Veyra',type:'Arid super-earth',status:'Frontier',pop:'820M',owner:'Veyran Directorate',color:'ochre',regions:860,climate:'Arid',resources:['Rare earth','Helium-3','Iron'],desc:'A vast desert world where orbital trade routes converge.'},
+{id:'ET-03',name:'Nymora',type:'Oceanic world',status:'Contested',pop:'214M',owner:'Disputed territory',color:'teal',regions:540,climate:'Oceanic',resources:['Deuterium','Biomass','Cobalt'],desc:'An ocean planet of archipelagos, deep trenches and strategic ports.'},
+{id:'ET-04',name:'Kharon',type:'Frozen rocky planet',status:'Unclaimed',pop:'12M',owner:'No sovereign authority',color:'ice',regions:390,climate:'Subarctic',resources:['Cryolite','Uranium','Methane'],desc:'A remote frontier rich in strategic minerals.'},
+{id:'ET-05',name:'Solenne',type:'Lush terrestrial',status:'Colonized',pop:'1.16B',owner:'Solenne Compact',color:'green',regions:720,climate:'Subtropical',resources:['Agriculture','Rare earth','Water'],desc:'A fertile world with dense biospheres and independent city-states.'},
+{id:'ET-06',name:'Dravosk',type:'Volcanic planet',status:'Frontier',pop:'48M',owner:'Dravosk Mining Combine',color:'ember',regions:460,climate:'Volcanic',resources:['Obsidian','Geothermal','Platinum'],desc:'An unstable volcanic world powering heavy industry.'}
+];
+const nav=[{id:'overview',label:'Command',icon:Compass},{id:'planets',label:'Planetary systems',icon:Orbit},{id:'territories',label:'Territories',icon:Map},{id:'diplomacy',label:'Diplomacy',icon:Users},{id:'factions',label:'Factions',icon:Crown},{id:'fleet',label:'Fleet command',icon:Rocket},{id:'research',label:'Research',icon:FlaskConical}];
+function PlanetArt({planet,large=false}){return <div className={'planet-art planet-'+planet.color+(large?' planet-large':'')}><div className="planet-surface"/><div className="planet-shade"/><div className="planet-atmosphere"/></div>}
+export default function App(){
+const [mode,setMode]=useState('login'),[user,setUser]=useState(null),[checking,setChecking]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+const [form,setForm]=useState({username:'',email:'',password:'',confirm:''}),[section,setSection]=useState('overview'),[activePlanet,setActivePlanet]=useState(planets[0]),[sidebar,setSidebar]=useState(false),[notice,setNotice]=useState('');
+useEffect(()=>{fetch('/api/auth/me',{credentials:'same-origin'}).then(async r=>r.ok?r.json():null).then(d=>{if(d&&d.user)setUser(d.user)}).catch(()=>{}).finally(()=>setChecking(false))},[]);
+const update=k=>e=>setForm(v=>({...v,[k]:e.target.value}));
+const switchMode=m=>{setMode(m);setError('');setForm({username:'',email:'',password:'',confirm:''})};
+const submit=async e=>{e.preventDefault();setError('');if(mode==='register'&&form.password!==form.confirm){setError('Your passwords do not match.');return}setBusy(true);try{const r=await fetch('/api/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({name:form.username,email:form.email,password:form.password})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Something went wrong.');setUser(d.user)}catch(err){setError(err.message||'Unable to connect. Please try again.')}finally{setBusy(false)}};
+const logout=async()=>{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});setUser(null);switchMode('login')};
+const announce=m=>{setNotice(m);window.clearTimeout(window.__etToast);window.__etToast=window.setTimeout(()=>setNotice(''),3200)};
+if(checking)return <div className="loading-screen"><div className="brand-mark"><Globe2 size={23}/></div><span>INITIALIZING ETERNALTERA</span></div>;
+if(!user)return <main className="auth-shell"><div className="ambient ambient-one"/><div className="ambient ambient-two"/><header className="topbar"><a className="wordmark" href="/"><span className="brand-mark"><Globe2 size={21}/></span><span>ETERNALTERA<small>THE WORLD, REIMAGINED</small></span></a><div className="secure-label"><ShieldCheck size={14}/> SECURE ACCESS</div></header><section className="auth-layout"><div className="intro-panel"><div className="eyebrow"><span className="eyebrow-line"/> A NEW CIVILIZATION AWAITS</div><h1>Shape the fate<br/>of <em>entire worlds.</em></h1><p>Enter a persistent, multi-planet universe. Build a civilization, command territories and shape the balance of power across the stars.</p><div className="feature-stack"><div className="feature"><span><Orbit size={17}/></span><div><b>A living interplanetary world</b><small>Explore planets, regions and frontier systems.</small></div></div><div className="feature"><span><Users size={17}/></span><div><b>Geopolitics without borders</b><small>Found factions, negotiate and compete.</small></div></div><div className="feature"><span><ShieldCheck size={17}/></span><div><b>Your empire, persistent</b><small>Your account is protected by secure sign-in.</small></div></div></div><div className="orbit-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit-core"><Orbit size={48}/></div></div></div><div className="auth-card"><div className="card-kicker"><Sparkles size={14}/> ENTER THE KNOWN SYSTEM</div><h2>{mode==='login'?'Welcome back.':'Create your account.'}</h2><p className="card-subtitle">{mode==='login'?'Sign in to continue your campaign.':'Create an account and establish your presence.'}</p><div className="mode-tabs"><button className={mode==='login'?'active':''} onClick={()=>switchMode('login')}>Sign in</button><button className={mode==='register'?'active':''} onClick={()=>switchMode('register')}>Create account</button></div><form onSubmit={submit}>{mode==='register'&&<label>USERNAME<input autoComplete="username" value={form.username} onChange={update('username')} placeholder="Choose a username" required minLength={2} maxLength={60}/></label>}<label>EMAIL ADDRESS<input type="email" autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@example.com" required maxLength={254}/></label><label>PASSWORD<input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={form.password} onChange={update('password')} placeholder={mode==='login'?'Enter your password':'At least 10 characters'} required minLength={10} maxLength={72}/></label>{mode==='register'&&<label>CONFIRM PASSWORD<input type="password" autoComplete="new-password" value={form.confirm} onChange={update('confirm')} placeholder="Enter your password again" required minLength={10} maxLength={72}/></label>}{error&&<div className="form-error" role="alert">{error}</div>}<button className="submit-button" type="submit" disabled={busy}>{busy?'PLEASE WAIT…':mode==='login'?'ENTER ETERNALTERA':'CREATE ACCOUNT'}<ArrowRight size={16}/></button></form><div className="form-foot"><ShieldCheck size={13}/> Your credentials are encrypted and stored securely.</div><p className="switch-copy">{mode==='login'?'New to Eternaltera?':'Already have an account?'} <button onClick={()=>switchMode(mode==='login'?'register':'login')}>{mode==='login'?'Create an account':'Sign in'}</button></p></div></section><footer className="auth-footer"><span>© 2026 ETERNALTERA</span><span>MULTI-PLANET GEOPOLITICAL MMO</span><span>ACCOUNT ACCESS</span></footer></main>;
+const activeNav=nav.find(n=>n.id===section);
+return <main className="game-shell"><header className="game-topbar"><button className="mobile-menu" onClick={()=>setSidebar(!sidebar)}>{sidebar?<X size={19}/>:<Menu size={19}/>}</button><a className="game-brand" href="#"><span className="brand-mark"><Orbit size={20}/></span><span>ETERNALTERA<small>INTERSTELLAR STRATEGIC NETWORK</small></span></a><div className="topbar-center"><span className="season-chip"><Activity size={13}/> SEASON 01 · THE AWAKENING</span><span className="server-live"><i/> UNIVERSE ONLINE</span></div><div className="game-user"><button className="icon-button" onClick={()=>announce('No new intelligence reports.')}><Bell size={17}/></button><div className="user-avatar">{(user.name||'P').slice(0,1).toUpperCase()}</div><div className="user-meta"><b>{user.name}</b><small>PLAYER COMMANDER</small></div><button className="icon-button" onClick={logout} title="Sign out"><LogOut size={16}/></button></div></header>
+<div className="game-layout"><aside className={'game-sidebar '+(sidebar?'sidebar-open':'')}><div className="sidebar-label">COMMAND CENTER</div>{nav.map(item=><button key={item.id} className={'nav-item '+(section===item.id?'selected':'')} onClick={()=>{setSection(item.id);setSidebar(false)}}><item.icon size={17}/><span>{item.label}</span>{item.id==='diplomacy'&&<i className="nav-count">2</i>}</button>)}<div className="sidebar-divider"/><div className="sidebar-label">YOUR PLANETS <button onClick={()=>setSection('planets')}><Plus size={13}/></button></div>{planets.slice(0,4).map(p=><button key={p.id} className={'planet-nav '+(activePlanet.id===p.id?'active':'')} onClick={()=>{setActivePlanet(p);setSection('planets');setSidebar(false)}}><span className={'planet-mini mini-'+p.color}/><span>{p.name}</span><small>{p.id}</small></button>)}<div className="sidebar-bottom"><div className="commander-card"><div className="commander-symbol"><ShieldCheck size={18}/></div><div><b>COMMANDER PROFILE</b><small>Establish your legacy.</small></div></div><div className="sidebar-version">ETERNALTERA BUILD 0.2.0</div></div></aside>
+<section className="game-main"><div className="breadcrumb"><span>ETERNALTERA</span><span>/</span><b>{activeNav.label.toUpperCase()}</b><span className="breadcrumb-right">GALACTIC STANDARD TIME · CYCLE 001</span></div>
+{section==='overview'&&<><div className="hero-heading"><div><div className="section-kicker"><span/> THE INTERSTELLAR AGE BEGINS</div><h1>Command your <em>destiny.</em></h1><p>Six known worlds. Countless frontiers. One universe shaped by its players.</p></div><div className="hero-coordinates"><span>KNOWN SYSTEMS</span><b>06</b><small>DISCOVERED PLANETS</small></div></div><div className="stat-grid"><div className="stat-card"><span><Orbit size={16}/> PLANETS</span><b>06</b><small>Across the known system</small></div><div className="stat-card"><span><Map size={16}/> TERRITORIES</span><b>4,210</b><small>Mapped planetary regions</small></div><div className="stat-card"><span><Users size={16}/> POPULATION</span><b>10.67B</b><small>Across inhabited worlds</small></div><div className="stat-card"><span><Radio size={16}/> FACTIONS</span><b>04</b><small>Recognized powers</small></div></div><div className="content-heading"><div><span className="section-kicker">EXPLORE THE UNIVERSE</span><h2>Planetary systems</h2></div><button className="text-action" onClick={()=>setSection('planets')}>VIEW ALL SYSTEMS <ArrowUpRight size={14}/></button></div><div className="planet-grid">{planets.slice(0,3).map(p=><button key={p.id} className="planet-card" onClick={()=>{setActivePlanet(p);setSection('planets')}}><div className="planet-card-art"><span className="planet-id">{p.id}</span><PlanetArt planet={p}/><span className={'planet-status status-'+p.status.toLowerCase()}>{p.status}</span></div><div className="planet-card-info"><div><h3>{p.name}</h3><p>{p.type}</p></div><ArrowUpRight size={16}/></div><div className="planet-card-meta"><span><Users size={12}/> {p.pop}</span><span>{p.regions.toLocaleString()} REGIONS</span></div></button>)}</div><div className="lower-grid"><div className="intel-panel"><div className="panel-heading"><span><Activity size={15}/> GALACTIC INTELLIGENCE</span><small>LIVE FEED</small></div><div className="intel-item"><i className="intel-blue"/><div><b>New frontier survey initiated</b><small>Uncharted region detected beyond Kharon · 12 min ago</small></div></div><div className="intel-item"><i className="intel-gold"/><div><b>Trade corridor activity increased</b><small>Veyra orbital exchange · 38 min ago</small></div></div><div className="intel-item"><i className="intel-red"/><div><b>Diplomatic tensions rising</b><small>Nymora maritime claims · 1 hr ago</small></div></div></div><div className="objective-panel"><div className="panel-heading"><span><Zap size={15}/> FIRST DIRECTIVES</span><small>START HERE</small></div><p>Establish your presence in the interstellar community.</p><button onClick={()=>setSection('planets')}>Survey a planet <ArrowRight size={14}/></button><button onClick={()=>setSection('factions')}>Explore factions <ArrowRight size={14}/></button></div></div></>}
+{section==='planets'&&<><div className="page-heading"><div><div className="section-kicker">INTERSTELLAR ATLAS</div><h1>Planetary <em>systems.</em></h1><p>Survey known worlds and select a planet to inspect its geopolitical profile.</p></div><div className="atlas-count"><b>06</b><span>KNOWN WORLDS</span></div></div><div className="planet-browser"><div className="planet-list">{planets.map(p=><button key={p.id} className={activePlanet.id===p.id?'chosen':''} onClick={()=>setActivePlanet(p)}><span className={'planet-mini mini-'+p.color}/><span><b>{p.name}</b><small>{p.id} · {p.type}</small></span><ChevronDown size={15}/></button>)}</div><div className="planet-detail"><div className="detail-art"><span className="detail-coordinate">{activePlanet.id} / PLANETARY SURVEY</span><PlanetArt planet={activePlanet} large/><div className="detail-orbit orbit-one"/><div className="detail-orbit orbit-two"/></div><div className="detail-info"><div className="detail-title"><div><span className={'planet-status status-'+activePlanet.status.toLowerCase()}>{activePlanet.status}</span><h2>{activePlanet.name}</h2><p>{activePlanet.type}</p></div><span className="detail-regions">{activePlanet.regions.toLocaleString()}<small>REGIONS</small></span></div><p className="detail-description">{activePlanet.desc}</p><div className="detail-stats"><div><small>POPULATION</small><b>{activePlanet.pop}</b></div><div><small>CLIMATE</small><b>{activePlanet.climate}</b></div><div><small>CONTROL</small><b>{activePlanet.owner}</b></div></div><div className="resource-row"><small>KNOWN RESOURCES</small><div>{activePlanet.resources.map(x=><span key={x}>{x}</span>)}</div></div><button className="primary-action" onClick={()=>announce('Survey request logged for '+activePlanet.name+'.')}>INITIATE PLANETARY SURVEY <ArrowRight size={15}/></button></div></div><div className="atlas-note"><ShieldCheck size={15}/> Planetary profiles are part of the expanding universe atlas. Sovereignty and territorial control will evolve with player activity.</div></div></>}
+{section!=='overview'&&section!=='planets'&&<div className="placeholder-section"><div className="placeholder-icon">{React.createElement(activeNav.icon,{size:28})}</div><div className="section-kicker">STRATEGIC OPERATIONS</div><h1>{activeNav.label} <em>division.</em></h1><p>This command division is being prepared for the Eternaltera universe. Its systems will connect to the shared interplanetary world.</p><div className="placeholder-stats"><span><b>06</b> PLANETARY SYSTEMS</span><span><b>04</b> KNOWN FACTIONS</span><span><b>4,210</b> MAPPED REGIONS</span></div><button className="primary-action" onClick={()=>setSection('planets')}>RETURN TO PLANETARY ATLAS <ArrowRight size={15}/></button></div>}
+<footer className="game-footer"><span>ETERNALTERA · A PERSISTENT MULTI-PLANET UNIVERSE</span><span>ALL SYSTEMS NOMINAL <i/></span></footer></section></div>{notice&&<div className="game-toast"><CircleDot size={15}/>{notice}</div>}</main>
 }
