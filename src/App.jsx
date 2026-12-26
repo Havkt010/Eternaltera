@@ -29,11 +29,11 @@ function terrainAt(lat,lon){
 function THREE_UNUSED(lat){return Math.cos(lat*Math.PI/180)}
 function randomTerrainPoint(r,wantLand){
  for(let k=0;k<3000;k++){
-  const lat=(r()-.5)*150,lon=(r()-.5)*360,e=terrainAt(lat,lon);
+  const lat=Math.asin((r()*2)-1)*180/Math.PI,lon=(r()-.5)*360,e=terrainAt(lat,lon);
   if((e.height>0)===wantLand)return {lat,lon,...e};
  }
  // deterministic fallback in the Ring of Fire corridor or far ocean
- const [lat,lon]=wantLand?ringPoint(r):[(r()>.5?1:-1)*(65+r()*20),(r()-.5)*360];
+ const [lat,lon]=wantLand?ringPoint(r):[Math.asin((r()*2)-1)*180/Math.PI,(r()-.5)*360];
  const e=terrainAt(lat,lon);return {lat,lon,...e};
 }
 const TERRITORIES=Array.from({length:10000},(_,i)=>{
