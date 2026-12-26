@@ -74,14 +74,14 @@ for(let i=0;i<TERRITORIES.length;i++){
  }
  if(best>=0&&bestD<25){
   const p=vector(t.lat,t.lon).normalize(),q=vector(TERRITORIES[best].lat,TERRITORIES[best].lon).normalize();
-  const mid=p.clone().add(q).normalize().multiplyScalar(1.006),direction=q.clone().sub(p).projectOnPlane(mid.clone().normalize()).normalize();
-  const side=mid.clone().normalize().cross(direction).normalize(),half=Math.min(.022,Math.sqrt(bestD)*Math.PI/180*.42);
+  const mid=p.clone().add(q).normalize().multiplyScalar(1.014),direction=q.clone().sub(p).projectOnPlane(mid.clone().normalize()).normalize();
+  const side=mid.clone().normalize().cross(direction).normalize(),half=Math.min(.038,Math.sqrt(bestD)*Math.PI/180*.72);
   const v1=mid.clone().addScaledVector(side,-half),v2=mid.clone().addScaledVector(side,half);
   borderPositions.push(v1.x,v1.y,v1.z,v2.x,v2.y,v2.z);
  }
 }
 const borderGeo=new THREE.BufferGeometry();borderGeo.setAttribute('position',new THREE.Float32BufferAttribute(borderPositions,3));
-scene.add(new THREE.LineSegments(borderGeo,new THREE.LineBasicMaterial({color:0xf1e2c8,transparent:true,opacity:.34})));
+scene.add(new THREE.LineSegments(borderGeo,new THREE.LineBasicMaterial({color:0xffedcf,transparent:true,opacity:.92})));
 // Arid continental relief: ochre land, deep ocean and a connected volcanic mountain arc.
 const ridge=[[-58,-72],[-42,-78],[-20,-78],[2,-82],[22,-90],[42,-128],[55,-158],[48,178],[35,150],[18,132],[2,120],[-18,112],[-38,145],[-52,170]];
 const ridgeMat=new THREE.MeshStandardMaterial({color:0x8e7864,roughness:1,flatShading:true});
