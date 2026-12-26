@@ -95,8 +95,12 @@ sites.forEach((p,i)=>{
 
 ctx.restore();
  const territoryCounters=Array(6).fill(0);let islandCounter=0;
+ const polygonArea=poly=>{let a=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a)/2};
+ const totalPlanarArea=territoryData.reduce((sum,t)=>sum+t.planarArea,0);
+ const landShare=Math.min(.85,LAND_SHAPES.reduce((sum,poly)=>sum+polygonArea(poly),0)/(2048*1024));
+ const estimatedLandArea=4*Math.PI*6371*6371*landShare;
  territoryData.forEach(t=>{if(t.shapeIndex>=0&&t.shapeIndex<6){territoryCounters[t.shapeIndex]++;t.name=CONTINENTS[t.shapeIndex]+' '+String(territoryCounters[t.shapeIndex]).padStart(3,'0')}else{islandCounter++;t.name='Archipelago Isle '+String(islandCounter).padStart(3,'0')}
- const latitude=(.5-t.site[1]/1024)*Math.PI;const pixelArea=(2*Math.PI*Math.PI*6371*6371)/(2048*1024);t.areaKm2=Math.round(t.planarArea*pixelArea*Math.max(.08,Math.cos(latitude)))});
+ t.areaKm2=Math.round(estimatedLandArea*t.planarArea/Math.max(1,totalPlanarArea))});
  // Flat barren-world surface: land has uniform elevation and no terrain displacement.
  const heightCanvas=document.createElement('canvas');heightCanvas.width=2048;heightCanvas.height=1024;
  const hctx=heightCanvas.getContext('2d'),heightImage=hctx.createImageData(2048,1024);
