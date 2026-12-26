@@ -63,7 +63,18 @@ const TERRITORIES=Array.from({length:10000},(_,i)=>{
  const archipelago=isLand&&p.height<5;
  return {id:'ET-'+String(i+1).padStart(5,'0'),name:(archipelago?'Ring Isle ':isLand?continent+' Territory ':'Ocean Sector ')+String(i+1).padStart(4,'0'),type:isLand?'Land':'Ocean',continent,lat:+p.lat.toFixed(2),lon:+p.lon.toFixed(2),elevation:+p.height.toFixed(1)};
 });
-function vector(lat,lon){const a=THREE.MathUtils.degToRad(90-lat),b=THREE.MathUtils.degToRad(lon+180);return new THREE.Vector3(-Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b))}
+function vector(lat,lon){
+ const b=THREE.MathUtils.degToRad(lon+180),absLat=Math.abs(lat);
+ // Give both polar regions a broad rounded cap instead of allowing longitude
+ // sectors to collapse into a single pointed vertex at the poles.
+ let radial=Math.cos(THREE.MathUtils.degToRad(absLat));
+ if(absLat>82){
+  const t=(absLat-82)/8;
+  radial=.20-.06*t;
+ }
+ const y=Math.sqrt(Math.max(0,1-radial*radial))*(lat>=0?1:-1);
+ return new THREE.Vector3(-radial*Math.cos(b),y,radial*Math.sin(b));
+}
 function Globe({select,reset}){const ref=useRef(null),controlsRef=useRef(null);useEffect(()=>{const el=ref.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,el.clientWidth/el.clientHeight,.1,100);camera.position.z=3.2;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);el.appendChild(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.3;controls.minDistance=1.7;controls.maxDistance=5;controlsRef.current={camera,controls};scene.add(new THREE.AmbientLight(0xffffff,1.05));const light=new THREE.DirectionalLight(0xffe2bd,2.35);light.position.set(-3,2,4);scene.add(light);
 // Procedural planetary surface texture: bathymetry, arid deserts, rocky uplands and pale coastlines.
 const mapCanvas=document.createElement('canvas');mapCanvas.width=1024;mapCanvas.height=512;const mapCtx=mapCanvas.getContext('2d'),pixels=mapCtx.createImageData(1024,512);
