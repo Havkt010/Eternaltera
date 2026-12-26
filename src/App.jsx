@@ -25,6 +25,23 @@ const TERRITORIES=Array.from({length:10000},(_,i)=>{
 });
 function vector(lat,lon){const a=THREE.MathUtils.degToRad(90-lat),b=THREE.MathUtils.degToRad(lon+180);return new THREE.Vector3(-Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b))}
 function Globe({select,reset}){const ref=useRef(null),controlsRef=useRef(null);useEffect(()=>{const el=ref.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,el.clientWidth/el.clientHeight,.1,100);camera.position.z=3.2;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);el.appendChild(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.3;controls.minDistance=1.7;controls.maxDistance=5;controlsRef.current={camera,controls};scene.add(new THREE.AmbientLight(0x9bb7d9,1.5));const light=new THREE.PointLight(0x8dbbff,22);light.position.set(3,2,4);scene.add(light);scene.add(new THREE.Mesh(new THREE.SphereGeometry(1,64,64),new THREE.MeshStandardMaterial({color:0x14253b,roughness:.9,metalness:.1})));scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.05,48,48),new THREE.MeshBasicMaterial({color:0x4d9dcb,side:THREE.BackSide,transparent:true,opacity:.1})));const positions=[],colors=[];const landColor=new THREE.Color('#b89a70'),oceanColor=new THREE.Color('#244d68');TERRITORIES.forEach(t=>{const p=vector(t.lat,t.lon).multiplyScalar(1.012),c=t.type==='Land'?landColor:oceanColor;positions.push(p.x,p.y,p.z);colors.push(c.r,c.g,c.b)});const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({size:.022,vertexColors:true,sizeAttenuation:true}));scene.add(points);
+// Approximate territorial borders: connect nearby territory centres as a fine surface mesh.
+const cell=4, bins=new Map();
+const binKey=(a,b)=>a+':'+b;
+TERRITORIES.forEach((t,i)=>{const a=Math.floor((t.lat+90)/cell),b=Math.floor((t.lon+180)/cell),key=binKey(a,b);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(i)});
+const borderPositions=[];
+for(let i=0;i<TERRITORIES.length;i++){
+ const t=TERRITORIES[i],a=Math.floor((t.lat+90)/cell),b=Math.floor((t.lon+180)/cell);
+ let best=-1,bestD=Infinity;
+ for(let da=-1;da<=1;da++)for(let db=-1;db<=1;db++){
+  const list=bins.get(binKey(a+da,(b+db+90/cell)%(360/cell)));
+  if(!list)continue;
+  for(const j of list){if(j<=i)continue;const u=TERRITORIES[j],dx=((u.lon-t.lon+540)%360)-180,dy=u.lat-t.lat,d=dx*dx*Math.cos(THREE.MathUtils.degToRad((u.lat+t.lat)/2))**2+dy*dy;if(d<bestD){bestD=d;best=j}}
+ }
+ if(best>=0&&bestD<25){const p=vector(t.lat,t.lon).normalize(),q=vector(TERRITORIES[best].lat,TERRITORIES[best].lon).normalize(),mid=p.clone().add(q).normalize().multiplyScalar(1.006);borderPositions.push(mid.x,mid.y,mid.z)}
+}
+const borderGeo=new THREE.BufferGeometry();borderGeo.setAttribute('position',new THREE.Float32BufferAttribute(borderPositions,3));
+scene.add(new THREE.Points(borderGeo,new THREE.PointsMaterial({color:0xe2d4bd,size:.008,transparent:true,opacity:.42,sizeAttenuation:true})));
 // Arid continental relief: ochre land, deep ocean and a connected volcanic mountain arc.
 const ridge=[[-58,-72],[-42,-78],[-20,-78],[2,-82],[22,-90],[42,-128],[55,-158],[48,178],[35,150],[18,132],[2,120],[-18,112],[-38,145],[-52,170]];
 const ridgeMat=new THREE.MeshStandardMaterial({color:0x8e7864,roughness:1,flatShading:true});
