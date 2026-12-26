@@ -202,7 +202,7 @@ const borderLayers=[
  {distance:5.8,radius:1.0022,texture:seaLinesTexture},
  {distance:5.8,radius:1.0024,texture:seaTerritoryTexture},
  {distance:2.35,radius:1.0026,texture:seaNamesTexture}
-].map(layer=>{const mesh=new THREE.Mesh(makePolarGeometry(1.001+borderLayers.length*.0002,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
+].map(layer=>{const mesh=new THREE.Mesh(makePolarGeometry(layer.radius,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
 // Thin, sparse weather systems: high-altitude cloud wisps over a dry, cold atmosphere.
 // Geographic data overlays: fictional district/resource/volcano coordinates on the same equirectangular atlas.
 // A sparse cloud veil and thin atmospheric shell complete the new world.
