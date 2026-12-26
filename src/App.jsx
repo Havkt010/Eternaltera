@@ -7,6 +7,37 @@ function random(seed){let x=seed;return()=>{x=(x*1664525+1013904223)>>>0;return 
 const rand=random(241019);
 function landShape(lat,lon,c){const dy=(lat-c[1])/24,dx=(((lon-c[2]+540)%360)-180)/34;return dx*dx+dy*dy<1+0.12*Math.sin(lon*.19+lat*.11)+0.08*Math.cos(lon*.31)}
 const RING_ARC=[[-58,-72],[-42,-78],[-20,-78],[2,-82],[22,-90],[42,-128],[55,-158],[48,178],[35,150],[18,132],[2,120],[-18,112],[-38,145],[-52,170]];
+const ARCHIPELAGO_ISLANDS=[];
+const REMOTE_ISLANDS=[];
+{
+ const rr=random(870231);
+ const centers=[[-5,-92,28,40],[30,-145,22,29],[8,30,25,35],[-32,105,24,36],[-48,-18,19,29]];
+ centers.forEach(([cl,co,sy,sx],ci)=>{
+  // Three distinct, gently curving island chains per continent; seeded offsets keep the world reproducible.
+  for(let chain=0;chain<3;chain++){
+   const bearing=rr()*Math.PI*2,span=.48+rr()*.42,steps=5+Math.floor(rr()*4),phase=rr()*Math.PI*2;
+   for(let j=0;j<steps;j++){
+    const t=j/(steps-1),angle=bearing+(t-.5)*span+Math.sin(t*Math.PI*2+phase)*.12;
+    const radius=1.02+rr()*.36;
+    const lat=cl+Math.sin(angle)*sy*radius+(rr()-.5)*2.2;
+    const lon=wrapLon(co+Math.cos(angle)*sx*radius+(rr()-.5)*3.2);
+    ARCHIPELAGO_ISLANDS.push({lat,lon,peak:5.8+rr()*3.4,slope:2.5+rr()*1.1});
+   }
+  }
+  // Random satellite islands and mini-clusters, separated by channels.
+  for(let k=0;k<15;k++){
+   const angle=rr()*Math.PI*2,radius=1.0+rr()*.75;
+   ARCHIPELAGO_ISLANDS.push({
+    lat:cl+Math.sin(angle)*sy*radius+(rr()-.5)*3.5,
+    lon:wrapLon(co+Math.cos(angle)*sx*radius+(rr()-.5)*4.5),
+    peak:4.8+rr()*4.2,slope:2.8+rr()*1.25
+   });
+  }
+ });
+ for(let i=0;i<42;i++){
+  REMOTE_ISLANDS.push({lat:(rr()-.5)*145,lon:(rr()-.5)*360,peak:4.5+rr()*3.5,slope:2.6+rr()*1.1});
+ }
+}
 function ringPoint(r){const seg=Math.floor(r()*RING_ARC.length),a=RING_ARC[seg],b=RING_ARC[(seg+1)%RING_ARC.length],t=r(),wrap=((b[1]-a[1]+540)%360)-180;return [a[0]+(b[0]-a[0])*t+(r()-.5)*5,((a[1]+wrap*t+(r()-.5)*6+540)%360)-180]}
 function wrapLon(lon){return ((lon+540)%360)-180}
 function terrainAt(lat,lon){
@@ -17,36 +48,33 @@ function terrainAt(lat,lon){
   const d=Math.hypot(px-t*dx,py-t*dy);if(d<nearest){nearest=d;segment=i}
  }
  const n=2.1*Math.sin(lat*.31+lon*.17)+1.5*Math.cos(lon*.27-lat*.19)+.8*Math.sin((lat+lon)*.73);
- // Elevated arc forms broad arid continents; low saddles carve navigable straits.
- let h=27-nearest+n;
- const continentalCenters=[[-5,-92,34,48],[30,-145,25,34],[8,30,31,42],[-32,105,28,43],[-48,-18,22,35]];
+ // Five separated continental cores. The ocean floor remains below sea level between them.
+ let h=-22+n*.32;
+ const continentalCenters=[[-5,-92,28,40],[30,-145,22,29],[8,30,25,35],[-32,105,24,36],[-48,-18,19,29]];
  for(const [cl,co,sy,sx] of continentalCenters){
   const dy=(lat-cl)/sy,dx=wrapLon(lon-co)*Math.cos(lat*Math.PI/180)/sx;
   const angle=Math.atan2(dy,dx);
-  // Radial coastline with directional spikes: each landmass ends in tapered capes and pointed continental tips.
-  const tipRadius=1+.24*Math.cos(3*angle+.35)+.13*Math.cos(5*angle-.6)+.08*Math.sin(2*angle);
+  const tipRadius=1+.27*Math.cos(3*angle+.35)+.15*Math.cos(5*angle-.6)+.09*Math.sin(2*angle);
   const d=Math.sqrt(dx*dx+dy*dy)/tipRadius;
-  h=Math.max(h,19-d*24+n*.35);
+  h=Math.max(h,22-d*30+n*.28);
  }
+ // Narrow sea channels deepen the gaps between neighboring landmasses.
  const straits=[[-8,-80],[8,126],[35,148],[-35,150],[-48,-75],[12,-132],[-22,38],[48,25]];
- for(const [sl,so] of straits){const d=Math.hypot(lat-sl,wrapLon(lon-so)*Math.cos(lat*Math.PI/180));h-=Math.max(0,1-d/3.2)*25}
- // Raised coastal spurs create capes and peninsulas.
- const capes=[[-32,-76],[18,-104],[42,150],[-12,138],[5,-12]];
- for(const [cl,co] of capes){const d=Math.hypot(lat-cl,wrapLon(lon-co)*Math.cos(lat*Math.PI/180));h+=Math.max(0,1-d/5)*8}
- const seamountArcs=[
-  [[-42,-155],[-28,-142],[-12,-132],[4,-126],[18,-118]],
-  [[-8,35],[4,48],[18,62],[30,76],[42,88]],
-  [[-55,18],[-42,32],[-28,45],[-14,58]],
-  [[18,172],[2,160],[-14,148],[-30,136]],
-  [[52,-35],[42,-18],[30,-2],[18,12]]
- ];
- for(const chain of seamountArcs) for(let j=0;j<chain.length-1;j++){
-  const a=chain[j],b=chain[j+1],cos=Math.cos(lat*Math.PI/180);
-  const dx=wrapLon(b[1]-a[1])*cos,dy=b[0]-a[0],px=wrapLon(lon-a[1])*cos,py=lat-a[0];
-  const t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));
-  const d=Math.hypot(px-t*dx,py-t*dy);
-  h=Math.max(h,7.5-d*3.2+n*.18);
+ for(const [sl,so] of straits){const d=Math.hypot(lat-sl,wrapLon(lon-so)*Math.cos(lat*Math.PI/180));h-=Math.max(0,1-d/4.2)*17}
+ // Randomized island groups: curved, broken chains and scattered clusters around each continent.
+ for(const island of ARCHIPELAGO_ISLANDS){
+  const dy=lat-island.lat,dx=wrapLon(lon-island.lon)*Math.cos(lat*Math.PI/180);
+  const d=Math.hypot(dx,dy);
+  h=Math.max(h,island.peak-d*island.slope);
  }
+ // Small isolated seamounts add extra remote islets without joining the continents.
+ for(const island of REMOTE_ISLANDS){
+  const d=Math.hypot(lat-island.lat,wrapLon(lon-island.lon)*Math.cos(lat*Math.PI/180));
+  h=Math.max(h,island.peak-d*island.slope);
+ }
+ // Raised coastal spurs create pointed capes and narrow peninsulas.
+ const capes=[[-32,-76],[18,-104],[42,150],[-12,138],[5,-12]];
+ for(const [cl,co] of capes){const d=Math.hypot(lat-cl,wrapLon(lon-co)*Math.cos(lat*Math.PI/180));h+=Math.max(0,1-d/5)*7}
  return {height:h,segment};
 }
 function THREE_UNUSED(lat){return Math.cos(lat*Math.PI/180)}
