@@ -172,8 +172,10 @@ const seaBorderTexture=makeBorderTexture(g=>{
   seaSites.forEach((q,j)=>{if(i===j||!cell.length)return;const nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipSeaHalfPlane(cell,nx,ny,c)});
   let twice=0;for(let k=0;k<cell.length;k++){const a=cell[k],b=cell[(k+1)%cell.length];twice+=a[0]*b[1]-b[0]*a[1];const ax=Math.round(a[0]*10)/10,ay=Math.round(a[1]*10)/10,bx=Math.round(b[0]*10)/10,by=Math.round(b[1]*10)/10,ka=ax+','+ay,kb=bx+','+by,key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!seaCellEdges.has(key))seaCellEdges.set(key,{a,b,owners:[]});seaCellEdges.get(key).owners.push(i)}
   seaCellAreas[i]=Math.abs(twice)/2;
-  seaTerritories.push({id:i+1,name:'Pelagic Sea '+String(i+1).padStart(3,'0'),site:p,shapeIndex:-1,territoryType:'Maritime territory',planarArea:seaCellAreas[i],areaKm2:Math.round(4*Math.PI*6371*6371*(1-landShare)*seaCellAreas[i]/Math.max(1,seaCellAreas.reduce((a,b)=>a+b,0)))});
+  seaTerritories.push({id:i+1,name:'Pelagic Sea '+String(i+1).padStart(3,'0'),site:p,shapeIndex:-1,territoryType:'Maritime territory',planarArea:seaCellAreas[i],areaKm2:0});
  });
+ const totalSeaPlanarArea=seaCellAreas.reduce((a,b)=>a+b,0),estimatedSeaArea=4*Math.PI*6371*6371*(1-landShare);
+ seaTerritories.forEach(t=>{t.areaKm2=Math.round(estimatedSeaArea*t.planarArea/Math.max(1,totalSeaPlanarArea))});
  const seaTerritoryTexture=makeBorderTexture(g=>{
   g.save();g.beginPath();g.rect(0,0,2048,1024);LAND_SHAPES.forEach(poly=>{g.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>g.lineTo(x,y));g.closePath()});g.clip('evenodd');
   g.beginPath();seaCellEdges.forEach(edge=>{if(new Set(edge.owners).size!==2)return;const [x1,y1]=edge.a,[x2,y2]=edge.b,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;if(len>180)return;const bend=Math.min(1.4,len*.012),mx=(x1+x2)/2-(dy/len)*bend,my=(y1+y2)/2+(dx/len)*bend;g.moveTo(x1,y1);g.quadraticCurveTo(mx,my,x2,y2)});
