@@ -77,19 +77,26 @@ const clipHalfPlane=(poly,nx,ny,c)=>{
  return out;
 };
 ctx.save();ctx.beginPath();LAND_SHAPES.forEach(poly=>{ctx.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath()});ctx.clip();
-const sharedEdges=new Map();
+const sharedEdges=new Map();const territoryData=[];
 sites.forEach((p,i)=>{
  const bx=Math.floor(p[0]/bucketSize),by=Math.floor(p[1]/bucketSize),near=[];
  for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const arr=buckets.get((bx+ox)+','+(by+oy));if(arr)arr.forEach(j=>{if(j!==i){const q=sites[j],dx=q[0]-p[0],dy=q[1]-p[1];near.push([dx*dx+dy*dy,j])}})}
  near.sort((a,b)=>a[0]-b[0]);let cell=[[0,0],[2048,0],[2048,1024],[0,1024]];
  for(let k=0;k<Math.min(22,near.length)&&cell.length;k++){const q=sites[near[k][1]],nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipHalfPlane(cell,nx,ny,c)}
  if(cell.length>2){
+  let twiceArea=0;for(let z=0;z<cell.length;z++){const u=cell[z],v=cell[(z+1)%cell.length];twiceArea+=u[0]*v[1]-v[0]*u[1]}
+  const shapeIndex=LAND_SHAPES.findIndex(poly=>pointInPolygon(p[0],p[1],poly));
+  const territoryIndex=territoryData.length;
+  territoryData.push({id:territoryIndex+1,site:p,planarArea:Math.abs(twiceArea)/2,shapeIndex});
   for(let e=0;e<cell.length;e++){const a=cell[e],b=cell[(e+1)%cell.length];const ax=Math.round(a[0]*10)/10,ay=Math.round(a[1]*10)/10,bx=Math.round(b[0]*10)/10,by=Math.round(b[1]*10)/10;const ka=ax+','+ay,kb=bx+','+by,key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!sharedEdges.has(key))sharedEdges.set(key,{a,b,sites:[]});sharedEdges.get(key).sites.push(i)}
   // Administrative borders are rendered on separate zoom-aware overlay layers.
  }
 });
 
 ctx.restore();
+ const territoryCounters=Array(6).fill(0);let islandCounter=0;
+ territoryData.forEach(t=>{if(t.shapeIndex>=0){territoryCounters[t.shapeIndex]++;t.name=CONTINENTS[t.shapeIndex]+' '+String(territoryCounters[t.shapeIndex]).padStart(3,'0')}else{islandCounter++;t.name='Archipelago Isle '+String(islandCounter).padStart(3,'0')}
+ const latitude=(.5-t.site[1]/1024)*Math.PI;const pixelArea=(2*Math.PI*Math.PI*6371*6371)/(2048*1024);t.areaKm2=Math.round(t.planarArea*pixelArea*Math.max(.08,Math.cos(latitude)))});
  // Flat barren-world surface: land has uniform elevation and no terrain displacement.
  const heightCanvas=document.createElement('canvas');heightCanvas.width=2048;heightCanvas.height=1024;
  const hctx=heightCanvas.getContext('2d'),heightImage=hctx.createImageData(2048,1024);
@@ -101,6 +108,9 @@ const planetGroup=new THREE.Group();
 const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:.96,metalness:0,bumpMap:heightMap,bumpScale:0,displacementMap:heightMap,displacementScale:0,displacementBias:0});
 // Flatten a small polar cap so the poles read as broad, level surfaces rather than sharp vertices.
 const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial);planetGroup.add(planet);
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+const handleGlobeClick=event=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(planet,false)[0];if(!hit||!hit.uv)return;const x=hit.uv.x*2048,y=(1-hit.uv.y)*1024;let nearest=null,best=Infinity;territoryData.forEach(t=>{let dx=Math.abs(t.site[0]-x);dx=Math.min(dx,2048-dx);const dy=t.site[1]-y,d=dx*dx+dy*dy;if(d<best){best=d;nearest=t}});if(nearest)select?.({...nearest,areaLabel:nearest.areaKm2.toLocaleString('en-US')+' km²'})};
+renderer.domElement.addEventListener('click',handleGlobeClick);
 // Administrative borders are independent transparent layers, revealed progressively as the player zooms in.
 const makeBorderTexture=(draw)=>{const c=document.createElement('canvas');c.width=4096;c.height=2048;const g=c.getContext('2d');g.scale(2,2);draw(g);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t};
 const drawEdges=(g,predicate,color,width)=>{g.save();g.beginPath();LAND_SHAPES.forEach(poly=>{g.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>g.lineTo(x,y));g.closePath()});g.clip();g.beginPath();sharedEdges.forEach(edge=>{const owners=[...new Set(edge.sites)];if(owners.length!==2)return;const [a,b]=owners;if(!predicate(a,b))return;const [x1,y1]=edge.a,[x2,y2]=edge.b,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;const p=sites[a],q=sites[b],siteGap=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len>Math.min(54,Math.max(26,siteGap*1.65)))return;const bend=Math.min(.9,len*.008);const sign=((Math.round(x1+x2+y1+y2)*17)%2)?1:-1;const mx=(x1+x2)/2-(dy/len)*bend*sign,my=(y1+y2)/2+(dx/len)*bend*sign;g.moveTo(x1,y1);g.quadraticCurveTo(mx,my,x2,y2)});g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';g.stroke();g.restore()};
@@ -112,17 +122,22 @@ const borderLayers=[
 // A sparse cloud veil and thin atmospheric shell complete the new world.
 const cloudCanvas=document.createElement('canvas');cloudCanvas.width=1024;cloudCanvas.height=512;const cctx=cloudCanvas.getContext('2d');cctx.clearRect(0,0,1024,512);for(let n=0;n<180;n++){const x=Math.random()*1024,y=Math.random()*512,grad=cctx.createRadialGradient(x,y,1,x,y,12+Math.random()*34);grad.addColorStop(0,'rgba(205,215,214,.18)');grad.addColorStop(1,'rgba(205,215,214,0)');cctx.fillStyle=grad;cctx.beginPath();cctx.ellipse(x,y,22+Math.random()*55,2+Math.random()*8,Math.random()*.3,0,Math.PI*2);cctx.fill()}const cloudTexture=new THREE.CanvasTexture(cloudCanvas);cloudTexture.colorSpace=THREE.SRGBColorSpace;const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.009,256,128),new THREE.MeshBasicMaterial({map:cloudTexture,transparent:true,opacity:.38,depthWrite:false}));planetGroup.add(clouds);
 planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.028,96,96),new THREE.MeshBasicMaterial({color:0x8eb8c9,side:THREE.BackSide,transparent:true,opacity:.12})));scene.add(planetGroup);
-const DAY_LENGTH_SECONDS=6*60*60,ANGULAR_SPEED=(Math.PI*2)/DAY_LENGTH_SECONDS;let lastTime=Date.now(),id;const animate=()=>{id=requestAnimationFrame(animate);const now=Date.now(),delta=Math.max(0,(now-lastTime)/1000);lastTime=now;planetGroup.rotation.y=(planetGroup.rotation.y+delta*ANGULAR_SPEED)%(Math.PI*2);clouds.rotation.y=(clouds.rotation.y+delta*ANGULAR_SPEED*1.18)%(Math.PI*2);controls.update();const zoomDistance=camera.position.distanceTo(controls.target);borderLayers.forEach(layer=>{layer.mesh.visible=zoomDistance<=layer.distance;layer.mesh.material.opacity=THREE.MathUtils.clamp((layer.distance-zoomDistance+.65)/.65,0,1)});renderer.render(scene,camera)};animate();const resize=new ResizeObserver(()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)});resize.observe(el);return()=>{cancelAnimationFrame(id);resize.disconnect();controls.dispose();renderer.dispose();el.removeChild(renderer.domElement)}},[]);useEffect(()=>{if(controlsRef.current){controlsRef.current.camera.position.set(0,0,3.2);controlsRef.current.controls.reset()}},[reset]);return <div className="globe" ref={ref}><small>DRAG TO ROTATE · SCROLL TO ZOOM</small></div>}
+const DAY_LENGTH_SECONDS=6*60*60,ANGULAR_SPEED=(Math.PI*2)/DAY_LENGTH_SECONDS;let lastTime=Date.now(),id;const animate=()=>{id=requestAnimationFrame(animate);const now=Date.now(),delta=Math.max(0,(now-lastTime)/1000);lastTime=now;planetGroup.rotation.y=(planetGroup.rotation.y+delta*ANGULAR_SPEED)%(Math.PI*2);clouds.rotation.y=(clouds.rotation.y+delta*ANGULAR_SPEED*1.18)%(Math.PI*2);controls.update();const zoomDistance=camera.position.distanceTo(controls.target);borderLayers.forEach(layer=>{layer.mesh.visible=zoomDistance<=layer.distance;layer.mesh.material.opacity=THREE.MathUtils.clamp((layer.distance-zoomDistance+.65)/.65,0,1)});renderer.render(scene,camera)};animate();const resize=new ResizeObserver(()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)});resize.observe(el);return()=>{cancelAnimationFrame(id);resize.disconnect();renderer.domElement.removeEventListener('click',handleGlobeClick);controls.dispose();renderer.dispose();el.removeChild(renderer.domElement)}},[]);useEffect(()=>{if(controlsRef.current){controlsRef.current.camera.position.set(0,0,3.2);controlsRef.current.controls.reset()}},[reset]);return <div className="globe" ref={ref}><small>DRAG TO ROTATE · SCROLL TO ZOOM</small></div>}
 export default function App(){
- const[reset,setReset]=useState(0);
+ const[reset,setReset]=useState(0);const[selected,setSelected]=useState(null);
  return <main>
   <header><div className="brand"><Globe2/><div><b>ETERNALTERA</b><small>THE NEWLY CHARTED WORLD</small></div></div><span className="status">● WORLD ATLAS · INITIAL CARTOGRAPHY</span></header>
   <section className="intro"><div><label><Compass size={14}/> A NEW WORLD BEGINS</label><h1>Discover <i>Eternaltera.</i></h1><p>A new world of six continents, scattered archipelagos, and one thousand land territories ready to be explored.</p></div><strong>06<small>CONTINENTS</small></strong></section>
   <section className="layout" style={{gridTemplateColumns:'minmax(0,1fr)'}}><section className="map">
    <div className="maptitle"><div><label>WORLD MAP</label><h2>First atlas · 1,000 land territories</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div>
-   <Globe reset={reset} layer=""/>
+   <Globe reset={reset} layer="" select={setSelected}/>
    <footer>ONE WORLD · SIX CONTINENTS <span>1,000 LAND TERRITORIES</span> MULTIPLE ARCHIPELAGOS · OCEANIC FRONTIERS · FIRST CARTOGRAPHY</footer>
   </section></section>
+  {selected&&<section style={{marginTop:14,border:'1px solid #52636a',background:'#101a1f',padding:'18px 20px',color:'#d7dfe0',display:'flex',justifyContent:'space-between',gap:18,alignItems:'center',flexWrap:'wrap'}}>
+   <div><small style={{color:'#91a7aa',letterSpacing:2}}>SELECTED TERRITORY · #{String(selected.id).padStart(4,'0')}</small><h2 style={{margin:'7px 0',fontSize:23,color:'#e0c18c'}}>{selected.name}</h2><small style={{color:'#aebcbd'}}> {selected.shapeIndex>=0?CONTINENTS[selected.shapeIndex]+' continent':'Island territory'} · Estimated land area</small></div>
+   <div style={{textAlign:'right'}}><small style={{color:'#91a7aa',letterSpacing:2}}>TERRITORY AREA</small><div style={{fontSize:25,fontWeight:700,marginTop:6}}>{selected.areaLabel}</div></div>
+   <button onClick={()=>setSelected(null)} style={{background:'transparent',border:'1px solid #52636a',color:'#d7dfe0',padding:'9px 13px',cursor:'pointer'}}>CLOSE</button>
+  </section>}
   <section style={{marginTop:22,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10,color:'#d7dfe0'}}>
    {CONTINENTS.map((name,i)=><div key={name} style={{border:'1px solid #34464b',background:'#101a1f',padding:15}}><small style={{color:'#8da3a7',letterSpacing:2}}>CONTINENT 0{i+1}</small><h2 style={{fontSize:18,margin:'8px 0',color:'#e0c18c'}}>{name}</h2><small style={{color:'#9fb0b1'}}>Part of the Eternaltera landmass system</small></div>)}
   </section>
