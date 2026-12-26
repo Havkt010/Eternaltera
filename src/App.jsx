@@ -25,7 +25,7 @@ LAND_SHAPES.forEach((poly,i)=>{
  ctx.beginPath();poly.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
  const centerY=poly.reduce((a,p)=>a+p[1],0)/poly.length;const climate=centerY<250?'polar':centerY<390?'cool-arid':centerY<650?'hot-arid':'polar';
  const g=ctx.createLinearGradient(0,poly[0][1],0,900);
- if(climate==='polar'){g.addColorStop(0,'#aaa99a');g.addColorStop(.24,'#929184');g.addColorStop(.62,'#777666');g.addColorStop(1,'#55594f')}else if(climate==='cool-arid'){g.addColorStop(0,'#b1a17e');g.addColorStop(.25,'#9c8b69');g.addColorStop(.58,'#81775c');g.addColorStop(1,'#5d6254')}else{g.addColorStop(0,'#c1a071');g.addColorStop(.2,'#ad8c5e');g.addColorStop(.48,'#927653');g.addColorStop(.72,'#7e7258');g.addColorStop(1,'#626552')}
+ if(climate==='polar'){g.addColorStop(0,'#9da99a');g.addColorStop(.24,'#84977d');g.addColorStop(.62,'#71856b');g.addColorStop(1,'#65765e')}else if(climate==='cool-arid'){g.addColorStop(0,'#a9ad7c');g.addColorStop(.25,'#929d70');g.addColorStop(.58,'#7c9067');g.addColorStop(1,'#647d62')}else{g.addColorStop(0,'#b3ad78');g.addColorStop(.2,'#a4a36e');g.addColorStop(.48,'#8f9865');g.addColorStop(.72,'#7b8b60');g.addColorStop(1,'#637b5c')}
  ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#c4b28d';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='rgba(228,205,161,.22)';ctx.lineWidth=12;ctx.stroke();
  ctx.save();ctx.clip();
  const noise=random(8120+i*97);
@@ -34,17 +34,7 @@ LAND_SHAPES.forEach((poly,i)=>{
   ctx.fillStyle=shade>.52?'rgba(210,190,151,.075)':'rgba(12,20,20,.085)';
   ctx.beginPath();ctx.ellipse(x,y,2+noise()*30,1+noise()*11,noise()*Math.PI,0,Math.PI*2);ctx.fill();
  }
- // Dry mountain chains and eroded highlands.
- for(let ridge=0;ridge<7;ridge++){
-  const x0=poly.reduce((a,p)=>a+p[0],0)/poly.length+(noise()-.5)*240;
-  const y0=poly.reduce((a,p)=>a+p[1],0)/poly.length+(noise()-.5)*260;
-  ctx.beginPath();ctx.moveTo(x0-110,y0+70);
-  for(let t=0;t<=12;t++){const x=x0-110+t*19;ctx.lineTo(x,y0+Math.sin(t*.8+ridge)*22+(noise()-.5)*35)}
-  ctx.strokeStyle='rgba(31,37,34,.22)';ctx.lineWidth=3+noise()*5;ctx.stroke();
-  ctx.strokeStyle='rgba(213,199,166,.16)';ctx.lineWidth=1;ctx.stroke();
- }
- // Clearly defined mountain systems: dark foothills, bright ridgelines and jagged peaks.
- MOUNTAIN_RANGES.forEach((range,ri)=>{if(ri===i||((i>=6)&&ri===Math.floor(i/2))) {ctx.beginPath();range.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle='rgba(35,39,35,.52)';ctx.lineWidth=18;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();ctx.beginPath();range.forEach(([x,y],j)=>j?ctx.lineTo(x-3,y-8):ctx.moveTo(x-3,y-8));ctx.strokeStyle='rgba(205,193,164,.72)';ctx.lineWidth=5;ctx.stroke();range.forEach(([x,y],j)=>{if(j>0&&j<range.length-1){ctx.beginPath();ctx.moveTo(x-10,y+8);ctx.lineTo(x,y-13);ctx.lineTo(x+11,y+8);ctx.closePath();ctx.fillStyle='rgba(190,184,160,.48)';ctx.fill()}})}});
+ // Initial world map uses broad, low-relief continental surfaces.
  ctx.restore();
 });
 for(let i=0;i<3600;i++){
@@ -52,6 +42,9 @@ for(let i=0;i<3600;i++){
  ctx.fillStyle=i%3?'rgba(138,158,161,.035)':'rgba(0,8,15,.10)';
  ctx.beginPath();ctx.ellipse(x,y,18+Math.random()*100,2+Math.random()*10,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
 }
+// Names of the six primary continents.
+ctx.save();ctx.textAlign='center';ctx.font='bold 22px Arial';ctx.fillStyle='rgba(25,43,31,.78)';
+[['AURELIA',330,345],['VEYRA',600,650],['CALDRIS',980,300],['NYMORA',1110,610],['OSSARA',1550,305],['TEREN',1560,670]].forEach(([name,x,y])=>{ctx.shadowColor='rgba(235,231,190,.45)';ctx.shadowBlur=4;ctx.fillText(name,x,y)});ctx.restore();
 // Exactly 1,000 irregular land territories across six continents and island chains. Voronoi-like cells are clipped to the natural coastlines.
 const pointInPolygon=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}return inside};
 const isLand=(x,y)=>{for(let i=0;i<LAND_SHAPES.length;i++){const b=LAND_BOUNDS[i];if(x>=b.minX&&x<=b.maxX&&y>=b.minY&&y<=b.maxY&&pointInPolygon(x,y,LAND_SHAPES[i]))return true}return false};
