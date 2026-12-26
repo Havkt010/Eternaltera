@@ -112,8 +112,8 @@ const planetGroup=new THREE.Group();
 const terrainMaterial=new THREE.MeshStandardMaterial({map:texture,roughness:.96,metalness:0,bumpMap:heightMap,bumpScale:0,displacementMap:heightMap,displacementScale:0,displacementBias:0});
 // Flatten a small polar cap so the poles read as broad, level surfaces rather than sharp vertices.
 const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial);planetGroup.add(planet);
-const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-const handleGlobeClick=event=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(planet,false)[0];if(!hit||!hit.uv)return;const x=hit.uv.x*2048,y=(1-hit.uv.y)*1024;let nearest=null,best=Infinity;territoryData.forEach(t=>{let dx=Math.abs(t.site[0]-x);dx=Math.min(dx,2048-dx);const dy=t.site[1]-y,d=dx*dx+dy*dy;if(d<best){best=d;nearest=t}});if(nearest)select?.({...nearest,areaLabel:nearest.areaKm2.toLocaleString('en-US')+' km²'})};
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let seaTerritories=[];
+const handleGlobeClick=event=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObject(planet,false)[0];if(!hit||!hit.uv)return;const x=hit.uv.x*2048,y=(1-hit.uv.y)*1024;let nearest=null,best=Infinity;if(isLand(x,y)){territoryData.forEach(t=>{let dx=Math.abs(t.site[0]-x);dx=Math.min(dx,2048-dx);const dy=t.site[1]-y,d=dx*dx+dy*dy;if(d<best){best=d;nearest=t}})}else{seaTerritories.forEach(t=>{let dx=Math.abs(t.site[0]-x);dx=Math.min(dx,2048-dx);const dy=t.site[1]-y,d=dx*dx+dy*dy;if(d<best){best=d;nearest=t}})}if(nearest)select?.({...nearest,areaLabel:nearest.areaKm2.toLocaleString('en-US')+' km²'})};
 renderer.domElement.addEventListener('click',handleGlobeClick);
 // Administrative borders are independent transparent layers, revealed progressively as the player zooms in.
 const makeBorderTexture=(draw)=>{const c=document.createElement('canvas');c.width=4096;c.height=2048;const g=c.getContext('2d');g.scale(2,2);draw(g);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t};
@@ -158,6 +158,27 @@ const seaBorderTexture=makeBorderTexture(g=>{
   if(!validSeaCurve(curve,true)){stalled++;continue}
   curve.nearest=region;curve.name=seaNames[region]+' '+String(++regionCounts[region]).padStart(2,'0');seaLines.push(curve);stalled=0;
  }
+ // 250 maritime territories: ocean-only Voronoi cells, clipped around every landmass.
+ const seaTerritoryRng=random(250126),seaSites=[];
+ for(let attempt=0;attempt<200000&&seaSites.length<250;attempt++){
+  const p=[8+seaTerritoryRng()*2032,8+seaTerritoryRng()*1008];
+  if(isLand(p[0],p[1]))continue;
+  if(seaSites.every(q=>Math.hypot(q[0]-p[0],q[1]-p[1])>22))seaSites.push(p);
+ }
+ const seaCellEdges=new Map(),seaCellAreas=[];
+ const clipSeaHalfPlane=(poly,nx,ny,c)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=a[0]*nx+a[1]*ny-c,db=b[0]*nx+b[1]*ny-c,ina=da<=0,inb=db<=0;if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out};
+ seaSites.forEach((p,i)=>{
+  let cell=[[0,0],[2048,0],[2048,1024],[0,1024]];
+  seaSites.forEach((q,j)=>{if(i===j||!cell.length)return;const nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipSeaHalfPlane(cell,nx,ny,c)});
+  let twice=0;for(let k=0;k<cell.length;k++){const a=cell[k],b=cell[(k+1)%cell.length];twice+=a[0]*b[1]-b[0]*a[1];const ax=Math.round(a[0]*10)/10,ay=Math.round(a[1]*10)/10,bx=Math.round(b[0]*10)/10,by=Math.round(b[1]*10)/10,ka=ax+','+ay,kb=bx+','+by,key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!seaCellEdges.has(key))seaCellEdges.set(key,{a,b,owners:[]});seaCellEdges.get(key).owners.push(i)}
+  seaCellAreas[i]=Math.abs(twice)/2;
+  seaTerritories.push({id:i+1,name:'Pelagic Sea '+String(i+1).padStart(3,'0'),site:p,shapeIndex:-1,territoryType:'Maritime territory',planarArea:seaCellAreas[i],areaKm2:Math.round(4*Math.PI*6371*6371*(1-landShare)*seaCellAreas[i]/Math.max(1,seaCellAreas.reduce((a,b)=>a+b,0)))});
+ });
+ const seaTerritoryTexture=makeBorderTexture(g=>{
+  g.save();g.beginPath();g.rect(0,0,2048,1024);LAND_SHAPES.forEach(poly=>{g.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>g.lineTo(x,y));g.closePath()});g.clip('evenodd');
+  g.beginPath();seaCellEdges.forEach(edge=>{if(new Set(edge.owners).size!==2)return;const [x1,y1]=edge.a,[x2,y2]=edge.b,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;if(len>180)return;const bend=Math.min(1.4,len*.012),mx=(x1+x2)/2-(dy/len)*bend,my=(y1+y2)/2+(dx/len)*bend;g.moveTo(x1,y1);g.quadraticCurveTo(mx,my,x2,y2)});
+  g.strokeStyle='rgba(151,218,230,.94)';g.lineWidth=1.55;g.lineJoin='round';g.lineCap='round';g.stroke();g.restore();
+ });
  const seaLinesTexture=makeBorderTexture(g=>{
   g.save();g.lineCap='round';g.lineJoin='round';
   seaLines.forEach((line,i)=>{g.beginPath();g.moveTo(...line.a);g.quadraticCurveTo(...line.control,...line.b);g.strokeStyle='rgba(130,205,220,.58)';g.lineWidth=1.05;g.stroke()});
@@ -172,6 +193,7 @@ const borderLayers=[
  {distance:5.8,radius:1.001,texture:landBorderTexture},
  {distance:5.8,radius:1.0018,texture:seaBorderTexture},
  {distance:5.8,radius:1.0022,texture:seaLinesTexture},
+ {distance:5.8,radius:1.0024,texture:seaTerritoryTexture},
  {distance:2.35,radius:1.0026,texture:seaNamesTexture}
 ].map(layer=>{const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),new THREE.MeshBasicMaterial({map:layer.texture,transparent:true,opacity:1,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:THREE.FrontSide}));mesh.visible=false;planetGroup.add(mesh);return {...layer,mesh}});
 // Thin, sparse weather systems: high-altitude cloud wisps over a dry, cold atmosphere.
@@ -188,10 +210,10 @@ export default function App(){
   <section className="layout" style={{gridTemplateColumns:'minmax(0,1fr)'}}><section className="map">
    <div className="maptitle"><div><label>WORLD MAP</label><h2>First atlas · 1,000 land territories</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div>
    <Globe reset={reset} layer="" select={setSelected}/>
-   <footer>ONE WORLD · SIX CONTINENTS <span>1,000 LAND TERRITORIES</span> MULTIPLE ARCHIPELAGOS · OCEANIC FRONTIERS · FIRST CARTOGRAPHY</footer>
+   <footer>ONE WORLD · SIX CONTINENTS <span>1,000 LAND TERRITORIES</span> <span>250 MARITIME TERRITORIES</span> OCEANIC FRONTIERS · FIRST CARTOGRAPHY</footer>
   </section></section>
   {selected&&<section style={{marginTop:14,border:'1px solid #52636a',background:'#101a1f',padding:'18px 20px',color:'#d7dfe0',display:'flex',justifyContent:'space-between',gap:18,alignItems:'center',flexWrap:'wrap'}}>
-   <div><small style={{color:'#91a7aa',letterSpacing:2}}>SELECTED TERRITORY · #{String(selected.id).padStart(4,'0')}</small><h2 style={{margin:'7px 0',fontSize:23,color:'#e0c18c'}}>{selected.name}</h2><small style={{color:'#aebcbd'}}> {selected.shapeIndex>=0&&selected.shapeIndex<6?CONTINENTS[selected.shapeIndex]+' continent':'Island territory'} · Estimated land area</small></div>
+   <div><small style={{color:'#91a7aa',letterSpacing:2}}>{selected.territoryType||'SELECTED LAND TERRITORY'} · #{String(selected.id).padStart(4,'0')}</small><h2 style={{margin:'7px 0',fontSize:23,color:'#e0c18c'}}>{selected.name}</h2><small style={{color:'#aebcbd'}}> {selected.territoryType|| (selected.shapeIndex>=0&&selected.shapeIndex<6?CONTINENTS[selected.shapeIndex]+' continent':'Island territory')} · Estimated area</small></div>
    <div style={{textAlign:'right'}}><small style={{color:'#91a7aa',letterSpacing:2}}>TERRITORY AREA</small><div style={{fontSize:25,fontWeight:700,marginTop:6}}>{selected.areaLabel}</div></div>
    <button onClick={()=>setSelected(null)} style={{background:'transparent',border:'1px solid #52636a',color:'#d7dfe0',padding:'9px 13px',cursor:'pointer'}}>CLOSE</button>
   </section>}
