@@ -64,13 +64,22 @@ const TERRITORIES=Array.from({length:10000},(_,i)=>{
  return {id:'ET-'+String(i+1).padStart(5,'0'),name:(archipelago?'Ring Isle ':isLand?continent+' Territory ':'Ocean Sector ')+String(i+1).padStart(4,'0'),type:isLand?'Land':'Ocean',continent,lat:+p.lat.toFixed(2),lon:+p.lon.toFixed(2),elevation:+p.height.toFixed(1)};
 });
 function vector(lat,lon){
- const b=THREE.MathUtils.degToRad(lon+180),absLat=Math.abs(lat);
- // A broad polar plateau: compress latitude beyond 78° so territory
- // sectors retain a visible footprint instead of converging to a point.
- const mappedLat=Math.min(84,78+Math.max(0,absLat-78)*.3);
- const radial=Math.cos(THREE.MathUtils.degToRad(mappedLat));
- const y=Math.sin(THREE.MathUtils.degToRad(mappedLat))*(lat>=0?1:-1);
+ const b=THREE.MathUtils.degToRad(lon+180),absLat=Math.abs(lat),sign=lat>=0?1:-1;
+ // Polar stereographic cap: the final 12 degrees spread across a flat disk.
+ const radial=absLat>78?((90-absLat)/12)*Math.cos(THREE.MathUtils.degToRad(78)):Math.cos(THREE.MathUtils.degToRad(absLat));
+ const y=absLat>78?Math.sin(THREE.MathUtils.degToRad(78))*sign:Math.sin(THREE.MathUtils.degToRad(lat));
  return new THREE.Vector3(-radial*Math.cos(b),y,radial*Math.sin(b));
+}
+function flattenPolarGeometry(geometry){
+ const p=geometry.attributes.position,edge=Math.cos(THREE.MathUtils.degToRad(78)),capY=Math.sin(THREE.MathUtils.degToRad(78));
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),lat=Math.asin(THREE.MathUtils.clamp(y,-1,1))*180/Math.PI,absLat=Math.abs(lat);
+  if(absLat>78){
+   const radial=((90-absLat)/12)*edge,angle=Math.atan2(z,x),sign=lat>=0?1:-1;
+   p.setXYZ(i,radial*Math.cos(angle),sign*capY,radial*Math.sin(angle));
+  }
+ }
+ p.needsUpdate=true;geometry.computeVertexNormals();return geometry;
 }
 function Globe({select,reset}){const ref=useRef(null),controlsRef=useRef(null);useEffect(()=>{const el=ref.current,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,el.clientWidth/el.clientHeight,.1,100);camera.position.z=3.2;const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(el.clientWidth,el.clientHeight);el.appendChild(renderer.domElement);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.3;controls.minDistance=1.7;controls.maxDistance=5;controlsRef.current={camera,controls};scene.add(new THREE.AmbientLight(0xffffff,1.05));const light=new THREE.DirectionalLight(0xffe2bd,2.35);light.position.set(-3,2,4);scene.add(light);
 // Procedural planetary surface texture: bathymetry, arid deserts, rocky uplands and pale coastlines.
@@ -83,31 +92,13 @@ for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
  const k=(y*1024+x)*4;pixels.data[k]=col[0]+n*5;pixels.data[k+1]=col[1]+n*5;pixels.data[k+2]=col[2]+n*5;pixels.data[k+3]=255;
 }
 mapCtx.putImageData(pixels,0,0);const surfaceTexture=new THREE.CanvasTexture(mapCanvas);surfaceTexture.colorSpace=THREE.SRGBColorSpace;surfaceTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const planetGeometry=new THREE.SphereGeometry(1,256,192);
-const planetPositions=planetGeometry.attributes.position;
-for(let i=0;i<planetPositions.count;i++){
- const x=planetPositions.getX(i),y=planetPositions.getY(i),z=planetPositions.getZ(i);
- const lat=Math.asin(THREE.MathUtils.clamp(y,-1,1))*180/Math.PI,absLat=Math.abs(lat);
- if(absLat>78){
-  const mappedLat=Math.min(84,78+(absLat-78)*.3),radial=Math.cos(THREE.MathUtils.degToRad(mappedLat));
-  planetPositions.setXYZ(i,radial*Math.cos(Math.atan2(z,x)),Math.sin(THREE.MathUtils.degToRad(mappedLat))*(lat>=0?1:-1),radial*Math.sin(Math.atan2(z,x)));
- }
-}
-planetPositions.needsUpdate=true;planetGeometry.computeVertexNormals();
+const planetGeometry=flattenPolarGeometry(new THREE.SphereGeometry(1,256,192));
 const planet=new THREE.Mesh(planetGeometry,new THREE.MeshStandardMaterial({map:surfaceTexture,bumpMap:surfaceTexture,bumpScale:.025,roughness:.96,metalness:0}));scene.add(planet);
-// Close the widened polar plateaus with broad, level polar caps.
-const polarCapMaterial=new THREE.MeshStandardMaterial({color:0x9d8d70,roughness:1,side:THREE.DoubleSide});
-for(const sign of [-1,1]){
- const cap=new THREE.Mesh(new THREE.CircleGeometry(Math.sin(THREE.MathUtils.degToRad(6)),96),polarCapMaterial);
- cap.rotation.x=sign>0?-Math.PI/2:Math.PI/2;
- cap.position.y=sign*Math.cos(THREE.MathUtils.degToRad(6));
- scene.add(cap);
-}
 // Thin atmospheric limb and a subtle high-cloud veil.
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.035,96,64),new THREE.MeshBasicMaterial({color:0x5c9fcb,side:THREE.BackSide,transparent:true,opacity:.19})));
+scene.add(new THREE.Mesh(flattenPolarGeometry(new THREE.SphereGeometry(1.035,256,192)),new THREE.MeshBasicMaterial({color:0x5c9fcb,side:THREE.BackSide,transparent:true,opacity:.19})));
 const cloudCanvas=document.createElement('canvas');cloudCanvas.width=512;cloudCanvas.height=256;const cc=cloudCanvas.getContext('2d');cc.clearRect(0,0,512,256);const cr=random(99271);
 for(let i=0;i<380;i++){const x=cr()*512,y=cr()*256,rx=3+cr()*15,ry=1+cr()*5,g=cc.createRadialGradient(x,y,0,x,y,rx);g.addColorStop(0,'rgba(235,239,232,.22)');g.addColorStop(1,'rgba(235,239,232,0)');cc.fillStyle=g;cc.beginPath();cc.ellipse(x,y,rx,ry,cr()*.3,0,Math.PI*2);cc.fill()}
-const cloudTexture=new THREE.CanvasTexture(cloudCanvas);const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.012,96,64),new THREE.MeshBasicMaterial({map:cloudTexture,transparent:true,opacity:.38,depthWrite:false}));scene.add(clouds);const positions=[],colors=[];const landColor=new THREE.Color('#b89a70'),oceanColor=new THREE.Color('#244d68');TERRITORIES.forEach(t=>{const p=vector(t.lat,t.lon).multiplyScalar(t.type==='Land'?1.012+Math.max(0,t.elevation)*.00012:1.010),c=t.type==='Land'?landColor:oceanColor;positions.push(p.x,p.y,p.z);colors.push(c.r,c.g,c.b)});const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({size:.010,vertexColors:true,sizeAttenuation:true,transparent:true,opacity:.62}));scene.add(points);
+const cloudTexture=new THREE.CanvasTexture(cloudCanvas);const clouds=new THREE.Mesh(flattenPolarGeometry(new THREE.SphereGeometry(1.012,256,192)),new THREE.MeshBasicMaterial({map:cloudTexture,transparent:true,opacity:.38,depthWrite:false}));scene.add(clouds);const positions=[],colors=[];const landColor=new THREE.Color('#b89a70'),oceanColor=new THREE.Color('#244d68');TERRITORIES.forEach(t=>{const p=vector(t.lat,t.lon).multiplyScalar(t.type==='Land'?1.012+Math.max(0,t.elevation)*.00012:1.010),c=t.type==='Land'?landColor:oceanColor;positions.push(p.x,p.y,p.z);colors.push(c.r,c.g,c.b)});const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({size:.010,vertexColors:true,sizeAttenuation:true,transparent:true,opacity:.62}));scene.add(points);
 // Fine territorial border segments, drawn on the globe surface between neighbouring sectors.
 const cell=4,bins=new Map(),binKey=(a,b)=>a+':'+b;
 TERRITORIES.forEach((t,i)=>{const a=Math.floor((t.lat+90)/cell),b=Math.floor((t.lon+180)/cell),key=binKey(a,b);if(!bins.has(key))bins.set(key,[]);bins.get(key).push(i)});
