@@ -7,7 +7,7 @@ export default function App() {
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ username: '', email: '', password: '', confirm: '' });
 
   useEffect(() => {
     fetch('/api/auth/me', { credentials: 'same-origin' })
@@ -18,7 +18,7 @@ export default function App() {
   }, []);
 
   const update = (key) => (event) => setForm(current => ({ ...current, [key]: event.target.value }));
-  const switchMode = (next) => { setMode(next); setError(''); setForm({ name: '', email: '', password: '', confirm: '' }); };
+  const switchMode = (next) => { setMode(next); setError(''); setForm({ username: '', email: '', password: '', confirm: '' }); };
   const submit = async (event) => {
     event.preventDefault(); setError('');
     if (mode === 'register' && form.password !== form.confirm) { setError('Your passwords do not match.'); return; }
@@ -26,7 +26,7 @@ export default function App() {
     try {
       const response = await fetch(`/api/auth/${mode}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ name: form.name, email: form.email, password: form.password })
+        body: JSON.stringify({ name: form.username, email: form.email, password: form.password })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
@@ -66,7 +66,7 @@ export default function App() {
           <p className="card-subtitle">{mode === 'login' ? 'Sign in to continue to Eternaltera.' : 'A few details and your world is ready.'}</p>
           <div className="mode-tabs"><button className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>Sign in</button><button className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>Create account</button></div>
           <form onSubmit={submit}>
-            {mode === 'register' && <label>FULL NAME<input autoComplete="name" value={form.name} onChange={update('name')} placeholder="Your name" required minLength={2} maxLength={60}/></label>}
+            {mode === 'register' && <label>USERNAME<input autoComplete="username" value={form.username} onChange={update('username')} placeholder="Choose a username" required minLength={2} maxLength={60}/></label>}
             <label>EMAIL ADDRESS<input type="email" autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@example.com" required maxLength={254}/></label>
             <label>PASSWORD<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={update('password')} placeholder={mode === 'login' ? 'Enter your password' : 'At least 10 characters'} required minLength={10} maxLength={72}/></label>
             {mode === 'register' && <label>CONFIRM PASSWORD<input type="password" autoComplete="new-password" value={form.confirm} onChange={update('confirm')} placeholder="Enter your password again" required minLength={10} maxLength={72}/></label>}
