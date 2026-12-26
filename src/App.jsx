@@ -65,6 +65,15 @@ for(const pitch of [6.6,6.4,6.2]){
 }
 const sites=[];
 for(let i=0;i<7650;i++){const p=candidates[Math.min(candidates.length-1,Math.floor((i+.5)*candidates.length/7650))];if(p)sites.push(p)}
+// Nested administrative units: districts contain territories, regionals contain districts, pacts contain regionals.
+const makeGroups=(count,min,max,seed)=>{const r=random(seed),ids=new Array(count);let cursor=0,group=0;while(cursor<count){let size=min+Math.floor(r()*(max-min+1));const remaining=count-cursor;if(remaining-size>0&&remaining-size<min)size=remaining-min;size=Math.min(size,remaining);for(let j=cursor;j<cursor+size;j++)ids[j]=group;cursor+=size;group++}return {ids,count:group}};
+const districtGroups=makeGroups(sites.length,2,10,12031);
+const regionalGroups=makeGroups(districtGroups.count,2,15,12032);
+const pactGroups=makeGroups(regionalGroups.count,3,9,12033);
+const districtOf=sites.map((_,i)=>districtGroups.ids[i]);
+const regionalOf=sites.map((_,i)=>regionalGroups.ids[districtOf[i]]);
+const pactOf=sites.map((_,i)=>pactGroups.ids[regionalOf[i]]);
+
 const bucketSize=48,buckets=new Map();
 sites.forEach((p,i)=>{const key=Math.floor(p[0]/bucketSize)+','+Math.floor(p[1]/bucketSize);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(i)});
 const clipHalfPlane=(poly,nx,ny,c)=>{
@@ -73,13 +82,19 @@ const clipHalfPlane=(poly,nx,ny,c)=>{
  return out;
 };
 ctx.save();ctx.beginPath();LAND_SHAPES.forEach(poly=>{ctx.moveTo(poly[0][0],poly[0][1]);poly.slice(1).forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath()});ctx.clip();
+const sharedEdges=new Map();
 sites.forEach((p,i)=>{
  const bx=Math.floor(p[0]/bucketSize),by=Math.floor(p[1]/bucketSize),near=[];
  for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const arr=buckets.get((bx+ox)+','+(by+oy));if(arr)arr.forEach(j=>{if(j!==i){const q=sites[j],dx=q[0]-p[0],dy=q[1]-p[1];near.push([dx*dx+dy*dy,j])}})}
  near.sort((a,b)=>a[0]-b[0]);let cell=[[0,0],[2048,0],[2048,1024],[0,1024]];
  for(let k=0;k<Math.min(22,near.length)&&cell.length;k++){const q=sites[near[k][1]],nx=q[0]-p[0],ny=q[1]-p[1],c=(q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1])/2;cell=clipHalfPlane(cell,nx,ny,c)}
- if(cell.length>2){ctx.beginPath();ctx.moveTo(cell[0][0],cell[0][1]);cell.slice(1).forEach(v=>ctx.lineTo(v[0],v[1]));ctx.closePath();ctx.strokeStyle='rgba(23,29,28,.82)';ctx.lineWidth=1.15;ctx.stroke()}
+ if(cell.length>2){
+  for(let e=0;e<cell.length;e++){const a=cell[e],b=cell[(e+1)%cell.length];const ax=Math.round(a[0]*10)/10,ay=Math.round(a[1]*10)/10,bx=Math.round(b[0]*10)/10,by=Math.round(b[1]*10)/10;const ka=ax+','+ay,kb=bx+','+by,key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(!sharedEdges.has(key))sharedEdges.set(key,{a,b,sites:[]});sharedEdges.get(key).sites.push(i)}
+  ctx.beginPath();ctx.moveTo(cell[0][0],cell[0][1]);cell.slice(1).forEach(v=>ctx.lineTo(v[0],v[1]));ctx.closePath();ctx.strokeStyle='rgba(23,29,28,.82)';ctx.lineWidth=1.15;ctx.stroke()
+ }
 });
+const borderStyles=[{level:0,color:'rgba(109,190,207,.95)',width:2.1},{level:1,color:'rgba(231,183,92,.98)',width:3.3},{level:2,color:'rgba(226,112,104,1)',width:5}];
+borderStyles.forEach(style=>{ctx.beginPath();sharedEdges.forEach(edge=>{if(edge.sites.length<2)return;const a=edge.sites[0],b=edge.sites[1];const changed=style.level===0?districtOf[a]!==districtOf[b]:style.level===1?regionalOf[a]!==regionalOf[b]:pactOf[a]!==pactOf[b];if(changed){ctx.moveTo(edge.a[0],edge.a[1]);ctx.lineTo(edge.b[0],edge.b[1])}});ctx.strokeStyle=style.color;ctx.lineWidth=style.width;ctx.lineJoin='round';ctx.stroke()});
 ctx.restore();
 // Procedural elevation map: broad plateaus, eroded valleys, mountain ridges and coastal shelves.
 const heightCanvas=document.createElement('canvas');heightCanvas.width=1024;heightCanvas.height=512;
@@ -110,4 +125,4 @@ const planet=new THREE.Mesh(new THREE.SphereGeometry(1,512,256),terrainMaterial)
 const cloudCanvas=document.createElement('canvas');cloudCanvas.width=1024;cloudCanvas.height=512;const cctx=cloudCanvas.getContext('2d');cctx.clearRect(0,0,1024,512);for(let n=0;n<180;n++){const x=Math.random()*1024,y=Math.random()*512,grad=cctx.createRadialGradient(x,y,1,x,y,12+Math.random()*34);grad.addColorStop(0,'rgba(205,215,214,.18)');grad.addColorStop(1,'rgba(205,215,214,0)');cctx.fillStyle=grad;cctx.beginPath();cctx.ellipse(x,y,22+Math.random()*55,2+Math.random()*8,Math.random()*.3,0,Math.PI*2);cctx.fill()}const cloudTexture=new THREE.CanvasTexture(cloudCanvas);cloudTexture.colorSpace=THREE.SRGBColorSpace;const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.009,256,128),new THREE.MeshBasicMaterial({map:cloudTexture,transparent:true,opacity:.55,depthWrite:false}));planetGroup.add(clouds);
 planetGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.045,64,64),new THREE.MeshBasicMaterial({color:0x71808a,side:THREE.BackSide,transparent:true,opacity:.13})));scene.add(planetGroup);
 const DAY_LENGTH_SECONDS=6*60*60,ANGULAR_SPEED=(Math.PI*2)/DAY_LENGTH_SECONDS;let lastTime=Date.now(),id;const animate=()=>{id=requestAnimationFrame(animate);const now=Date.now(),delta=Math.max(0,(now-lastTime)/1000);lastTime=now;planetGroup.rotation.y=(planetGroup.rotation.y+delta*ANGULAR_SPEED)%(Math.PI*2);clouds.rotation.y=(clouds.rotation.y+delta*ANGULAR_SPEED*1.18)%(Math.PI*2);controls.update();renderer.render(scene,camera)};animate();const resize=new ResizeObserver(()=>{camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight)});resize.observe(el);return()=>{cancelAnimationFrame(id);resize.disconnect();controls.dispose();renderer.dispose();el.removeChild(renderer.domElement)}},[]);useEffect(()=>{if(controlsRef.current){controlsRef.current.camera.position.set(0,0,3.2);controlsRef.current.controls.reset()}},[reset]);return <div className="globe" ref={ref}><small>DRAG TO ROTATE · SCROLL TO ZOOM</small></div>}
-export default function App(){const[reset,setReset]=useState(0);return <main><header><div className="brand"><Globe2/><div><b>ETERNALTERA</b><small>THE INFINITE WORLD ATLAS</small></div></div><span className="status">● PLANETARY DAY · 06:00 EARTH HOURS</span></header><section className="intro"><div><label><Compass size={14}/> NEW WORLD GENERATION</label><h1>A barren <i>world.</i></h1><p>A newly reset planet shaped by vast natural continents, rugged coastlines and deep open oceans.</p></div><strong>01<small>PLANET RESET</small></strong></section><section className="layout" style={{gridTemplateColumns:'minmax(0,1fr)'}}><section className="map"><div className="maptitle"><div><label>PLANETARY VIEW</label><h2>Surface overview · 7,650 territories</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div><Globe reset={reset}/><footer>AXIAL ROTATION · 1 PLANETARY DAY = 6 EARTH HOURS <span>7,650 LAND TERRITORIES</span> LOW PLAINS · CONTROLLED ELEVATION · MOUNTAIN RANGES · ARID CLIMATE & THIN CLOUD SYSTEMS</footer></section></section><footer className="bottom">ETERNALTERA © 2026 <span>AN INFINITE WORLD, WAITING TO BE DISCOVERED</span><span>BUILD 1.1.0</span></footer></main>}
+export default function App(){const[reset,setReset]=useState(0);return <main><header><div className="brand"><Globe2/><div><b>ETERNALTERA</b><small>THE INFINITE WORLD ATLAS</small></div></div><span className="status">● PLANETARY DAY · 06:00 EARTH HOURS</span></header><section className="intro"><div><label><Compass size={14}/> NEW WORLD GENERATION</label><h1>A barren <i>world.</i></h1><p>A newly reset planet shaped by vast natural continents, rugged coastlines and deep open oceans.</p></div><strong>01<small>PLANET RESET</small></strong></section><section className="layout" style={{gridTemplateColumns:'minmax(0,1fr)'}}><section className="map"><div className="maptitle"><div><label>PLANETARY VIEW</label><h2>Surface overview · 7,650 territories</h2></div><button onClick={()=>setReset(x=>x+1)}><RotateCcw size={14}/> RESET VIEW</button></div><Globe reset={reset}/><footer>AXIAL ROTATION · 1 PLANETARY DAY = 6 EARTH HOURS <span>7,650 LAND TERRITORIES</span> DISTRICT 2–10 TERRITORIES · REGIONAL 2–15 DISTRICTS · PACT 3–9 REGIONALS · LOW PLAINS · CONTROLLED ELEVATION · MOUNTAIN RANGES · ARID CLIMATE & THIN CLOUD SYSTEMS</footer></section></section><footer className="bottom">ETERNALTERA © 2026 <span>AN INFINITE WORLD, WAITING TO BE DISCOVERED</span><span>BUILD 1.1.0</span></footer></main>}
