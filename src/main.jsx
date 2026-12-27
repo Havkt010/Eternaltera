@@ -12,5 +12,5 @@ import('./App.jsx')
     console.error('Eternaltera failed to initialize:',error);
     const detail=String(error?.stack||error?.message||error);
     const safe=detail.replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
-    rootElement.innerHTML='<main style="min-height:100vh;padding:48px;display:grid;place-content:center;gap:16px;background:#080d16;color:#e8edf2;font-family:monospace"><h1 style="font-size:20px">Eternaltera could not initialize</h1><p style="color:#9bb0c1">A startup error was detected. Reload after the issue is corrected.</p><pre style="max-width:900px;white-space:pre-wrap;color:#e5a6a0;border:1px solid #573c40;padding:18px;background:#1a1218">${safe}</pre></main>';
+    rootElement.innerHTML=`<main style="min-height:100vh;padding:48px;display:grid;place-content:center;gap:16px;background:#080d16;color:#e8edf2;font-family:monospace"><h1 style="font-size:20px">Eternaltera could not initialize</h1><p style="color:#9bb0c1">A startup error was detected. Reload after the issue is corrected.</p><pre style="max-width:900px;white-space:pre-wrap;color:#e5a6a0;border:1px solid #573c40;padding:18px;background:#1a1218">${safe}</pre></main>`;
   });
