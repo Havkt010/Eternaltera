@@ -98,3 +98,11 @@
 .globe-controls button:disabled{opacity:.35;cursor:not-allowed}
 .globe-controls span{min-width:42px;text-align:center;font:8px 'DM Mono';color:#d1e2e4;font-variant-numeric:tabular-nums}
 @media(max-width:520px){.territory-globe-stage{min-height:390px}.territory-globe-viewport{height:350px}.globe-controls{top:8px;right:8px;gap:3px;padding:4px}.globe-controls button{width:28px;height:27px}.globe-caption{position:relative}}
+
+/* Manual 3D rotation controls for Globehexagon */
+.globe-rotate-controls{display:flex;align-items:center;gap:3px;padding-right:5px;margin-right:2px;border-right:1px solid #385363}
+.globe-controls button[aria-label^="Rotate"]{width:27px;height:27px;background:#1a3545;border-color:#426172}
+.globe-controls button[aria-label^="Rotate"]:hover{background:#315669}
+.territory-globe-viewport{cursor:grab}
+.territory-globe-viewport:active{cursor:grabbing}
+@media(max-width:520px){.globe-controls{max-width:calc(100% - 14px);gap:3px}.globe-controls button[aria-label^="Rotate"]{width:25px;height:25px}.globe-rotate-controls{gap:2px;padding-right:4px;margin-right:1px}.globe-controls span{min-width:35px;font-size:7px}}
