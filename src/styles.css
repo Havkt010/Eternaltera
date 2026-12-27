@@ -27,3 +27,46 @@
 .world-name small{font-size:7px;color:#8299a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .world-distance{font:7px 'DM Mono';color:#a5bdc0;white-space:nowrap}
 @media(max-width:520px){.world-orbit-list{grid-template-columns:1fr}.world-orbit{padding:8px 10px}}
+
+/* Eternaltera Prime territorial map */
+.territory-heading{padding-bottom:18px}
+.territory-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
+.territory-stats>div{border:1px solid #2a3d4c;background:#101c29;padding:12px 15px}
+.territory-stats b,.territory-stats span{display:block}
+.territory-stats b{font:22px 'DM Mono';color:#e0e9ec}
+.territory-stats span{font:7px 'DM Mono';letter-spacing:.8px;color:#8299aa;margin-top:5px}
+.territory-workspace{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:12px;align-items:stretch}
+.territory-map-panel,.territory-inspector{border:1px solid #2b4050;background:#0d1925;min-width:0}
+.territory-map-head{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;border-bottom:1px solid #263a49}
+.territory-map-head small,.territory-map-head b{display:block}
+.territory-map-head small{font:7px 'DM Mono';letter-spacing:1px;color:#7993a5}
+.territory-map-head b{font-size:11px;color:#dbe7e8;margin-top:5px}
+.territory-map-head>span{font:7px 'DM Mono';color:#71899b;letter-spacing:.7px}
+.territory-map-scroll{overflow:auto;background-color:#102b3a;background-image:radial-gradient(ellipse at 48% 48%,#1b4555 0%,#102b3a 65%,#0b1d2a 100%);padding:8px}
+.territory-svg{display:block;width:100%;min-width:760px;height:auto;max-height:570px}
+.territory-cell{stroke:#182d38;stroke-width:1.15;stroke-linejoin:round;cursor:pointer;transition:opacity .15s,stroke .15s,filter .15s}
+.territory-cell:hover{stroke:#e2f0e9;stroke-width:2;filter:brightness(1.25)}
+.territory-cell.territory-selected{stroke:#f1f4e8;stroke-width:2.8;filter:brightness(1.35)}
+.territory-cell.territory-muted{opacity:.12}
+.territory-legend{display:flex;gap:10px 13px;flex-wrap:wrap;padding:12px 14px;border-top:1px solid #263a49}
+.territory-legend span{display:flex;align-items:center;gap:5px;font-size:8px;color:#a0b1bc}
+.territory-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.territory-inspector{padding:15px;display:flex;flex-direction:column}
+.inspector-top{display:flex;justify-content:space-between;gap:8px;align-items:center;padding-bottom:13px;border-bottom:1px solid #293d4c}
+.inspector-top small{font:7px 'DM Mono';letter-spacing:.8px;color:#8298a9}
+.inspector-top span{font:8px 'DM Mono';color:#c1d7d5}
+.inspector-type{font:7px 'DM Mono';letter-spacing:1px;color:#9fc8bb;margin-top:18px}
+.territory-inspector h2{font-size:20px;margin:9px 0 4px;color:#e4ecec}
+.territory-inspector>p{font-size:10px;color:#9aafba;margin:0 0 16px}
+.inspector-rows{border-top:1px solid #293d4c}
+.inspector-rows>div{display:flex;flex-direction:column;gap:5px;padding:11px 0;border-bottom:1px solid #253846}
+.inspector-rows span{font:7px 'DM Mono';letter-spacing:.7px;color:#71899a}
+.inspector-rows b{font-size:9px;font-weight:500;color:#d1dfe1}
+.biome-filter-label{display:flex;flex-direction:column;gap:7px;margin-top:16px;font:7px 'DM Mono';letter-spacing:.8px;color:#8299aa}
+.biome-filter-label select{width:100%;background:#142635;border:1px solid #395365;color:#dce8e7;padding:9px;font:9px Manrope}
+.inspector-foot{margin-top:auto;padding-top:18px;font:7px 'DM Mono';line-height:1.8;letter-spacing:.5px;color:#71899a}
+.territory-note{display:flex;align-items:center;gap:8px;margin-top:13px;color:#8299a9;font-size:8px;line-height:1.6}
+.territory-note svg{flex-shrink:0;color:#a3c7bf}
+@media(max-width:1050px){.territory-workspace{grid-template-columns:minmax(0,1fr) 220px}.territory-map-head>span{display:none}}
+@media(max-width:800px){.territory-workspace{grid-template-columns:1fr}.territory-inspector{min-height:330px}.territory-stats{grid-template-columns:repeat(2,1fr)}.territory-svg{min-width:760px}}
+@media(max-width:520px){.territory-stats>div{padding:10px}.territory-stats b{font-size:19px}.territory-map-head{padding:11px}.territory-map-scroll{padding:4px}.territory-legend{gap:8px}.territory-inspector{padding:13px}}
