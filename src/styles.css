@@ -77,3 +77,12 @@
 .territory-map-track{display:flex;width:max-content;}
 .territory-map-copy{flex:0 0 1180px;width:1180px;}
 .territory-map-copy .territory-svg{display:block;width:1180px;min-width:1180px;height:550px;max-height:none;}
+
+/* Spherical hex-territory atlas */
+.territory-globe-stage{min-height:570px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;position:relative;padding:8px 12px 14px;background:radial-gradient(ellipse at 50% 48%,#18394a 0%,#0c202d 66%,#081520 100%)}
+.territory-globe{display:block;width:min(100%,620px);height:auto;max-height:570px;overflow:visible;filter:drop-shadow(0 18px 28px #0008)}
+.territory-globe .territory-cell{stroke:#152c38;stroke-width:1.05;stroke-linejoin:round;cursor:pointer;vector-effect:non-scaling-stroke}
+.territory-globe .territory-cell:hover{stroke:#e2f0e9;stroke-width:2.2;filter:brightness(1.25)}
+.territory-globe .territory-cell.territory-selected{stroke:#f4f4df;stroke-width:3;filter:brightness(1.4)}
+.globe-caption{width:min(100%,620px);display:flex;justify-content:space-between;gap:10px;padding:9px 4px 0;border-top:1px solid #284452;font:7px 'DM Mono';letter-spacing:.8px;color:#86a5b1}
+@media(max-width:520px){.territory-globe-stage{min-height:360px;padding:8px 2px}.territory-globe{width:100%}.globe-caption{font-size:6px;padding:8px 6px 0}}
