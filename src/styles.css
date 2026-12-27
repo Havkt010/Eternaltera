@@ -7,3 +7,23 @@
 @media(max-width:1050px){.game-topbar{padding:0 18px;gap:15px}.game-brand{min-width:210px}.game-main{padding:0 22px 20px}.planet-browser{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:800px){.game-topbar{height:64px}.mobile-menu{display:grid}.game-brand{min-width:0;flex:1}.topbar-center{display:none}.game-layout{display:block;min-height:calc(100vh - 64px)}.game-sidebar{position:fixed;z-index:10;top:64px;bottom:0;left:0;width:260px;min-height:0;transform:translateX(-105%);transition:transform .2s;box-shadow:15px 0 35px #0008}.game-sidebar.sidebar-open{transform:translateX(0)}.game-main{padding:0 18px 20px}.stat-grid{grid-template-columns:repeat(2,1fr)}.planet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.planet-browser{grid-template-columns:1fr}.planet-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.planet-list>button{min-width:0}.planet-list>button>svg{display:none}.lower-grid{grid-template-columns:1fr}.hero-heading,.page-heading{padding-top:27px}.breadcrumb-right{display:none}}
 @media(max-width:520px){.game-topbar{padding:0 10px;gap:7px}.game-brand{font-size:10px;letter-spacing:1.4px}.game-brand .brand-mark{width:31px;height:31px}.game-brand small{font-size:6px}.game-user{gap:5px}.user-meta{display:none}.game-user .icon-button{padding:6px}.game-main{padding:0 13px 18px}.hero-heading h1,.page-heading h1,.placeholder-section h1{font-size:35px}.hero-coordinates{width:90px;padding-left:12px}.hero-coordinates b{font-size:26px}.stat-card{padding:12px}.stat-card>b{font-size:22px}.planet-grid{grid-template-columns:1fr}.planet-card-art{height:145px}.planet-list{grid-template-columns:1fr 1fr}.planet-list>button{padding:10px 6px;gap:6px}.planet-list b{font-size:8px}.planet-list small{font-size:6px}.detail-art{height:220px}.planet-large{width:145px;height:145px}.detail-info{padding:17px}.detail-stats{grid-template-columns:1fr 1fr}.detail-stats>div:last-child{grid-column:span 2}.placeholder-stats{gap:12px;flex-wrap:wrap}.game-footer{font-size:6px}.game-footer span:first-child{max-width:65%}}
+
+/* Star-system planetary configuration */
+.system-worlds{border-top:1px solid #263d4c;padding-top:16px;margin:5px 0 17px}
+.worlds-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:10px}
+.worlds-heading>div>small{font:7px 'DM Mono';letter-spacing:1.1px;color:#8ca5b2}
+.worlds-heading h3{font-size:15px;font-weight:500;color:#e0e9e9;margin:5px 0 0}
+.worlds-heading>span{font:7px 'DM Mono';letter-spacing:.7px;color:#9eb9bc;border:1px solid #344d5c;padding:6px 8px}
+.world-orbit-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.world-orbit{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;background:#101f2b;border:1px solid #253b49}
+.world-order{font:8px 'DM Mono';color:#718b9b}
+.world-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#b5a17c;box-shadow:0 0 10px #b5a17c66}
+.world-dot-1{background:#81a9b7;box-shadow:0 0 10px #81a9b766}
+.world-dot-2{background:#8cae9d;box-shadow:0 0 10px #8cae9d66}
+.world-dot-3{background:#b58c75;box-shadow:0 0 10px #b58c7566}
+.world-dot-4{background:#a8a6c6;box-shadow:0 0 10px #a8a6c666}
+.world-name{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.world-name b{font-size:9px;color:#dce7e8;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-name small{font-size:7px;color:#8299a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-distance{font:7px 'DM Mono';color:#a5bdc0;white-space:nowrap}
+@media(max-width:520px){.world-orbit-list{grid-template-columns:1fr}.world-orbit{padding:8px 10px}}
