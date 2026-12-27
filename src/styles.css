@@ -70,3 +70,10 @@
 @media(max-width:1050px){.territory-workspace{grid-template-columns:minmax(0,1fr) 220px}.territory-map-head>span{display:none}}
 @media(max-width:800px){.territory-workspace{grid-template-columns:1fr}.territory-inspector{min-height:330px}.territory-stats{grid-template-columns:repeat(2,1fr)}.territory-svg{min-width:760px}}
 @media(max-width:520px){.territory-stats>div{padding:10px}.territory-stats b{font-size:19px}.territory-map-head{padding:11px}.territory-map-scroll{padding:4px}.territory-legend{gap:8px}.territory-inspector{padding:13px}}
+
+/* Seamless horizontal world-map panning */
+.territory-map-scroll{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#456477 #102b3a;cursor:grab;touch-action:pan-x pan-y;}
+.territory-map-scroll:active{cursor:grabbing}
+.territory-map-track{display:flex;width:max-content;}
+.territory-map-copy{flex:0 0 1180px;width:1180px;}
+.territory-map-copy .territory-svg{display:block;width:1180px;min-width:1180px;height:550px;max-height:none;}
