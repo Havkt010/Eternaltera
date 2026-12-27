@@ -86,3 +86,15 @@
 .territory-globe .territory-cell.territory-selected{stroke:#f4f4df;stroke-width:3;filter:brightness(1.4)}
 .globe-caption{width:min(100%,620px);display:flex;justify-content:space-between;gap:10px;padding:9px 4px 0;border-top:1px solid #284452;font:7px 'DM Mono';letter-spacing:.8px;color:#86a5b1}
 @media(max-width:520px){.territory-globe-stage{min-height:360px;padding:8px 2px}.territory-globe{width:100%}.globe-caption{font-size:6px;padding:8px 6px 0}}
+
+/* Interactive Globehexagon pan and zoom controls */
+.territory-globe-stage{position:relative;min-height:570px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden}
+.territory-globe-viewport{width:100%;height:520px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+.territory-globe-viewport:active{cursor:grabbing}
+.territory-globe-viewport .territory-globe{flex:0 0 auto;transform-origin:50% 50%;will-change:transform;transition:transform .035s linear;max-width:min(100%,620px)}
+.globe-controls{position:absolute;z-index:3;top:13px;right:14px;display:flex;align-items:center;gap:5px;padding:5px;background:#091722dc;border:1px solid #365264;box-shadow:0 5px 18px #0005}
+.globe-controls button{width:30px;height:29px;display:grid;place-items:center;background:#142a39;border:1px solid #345061;color:#c7dbdf;cursor:pointer}
+.globe-controls button:hover:not(:disabled){background:#244454;color:#fff}
+.globe-controls button:disabled{opacity:.35;cursor:not-allowed}
+.globe-controls span{min-width:42px;text-align:center;font:8px 'DM Mono';color:#d1e2e4;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.territory-globe-stage{min-height:390px}.territory-globe-viewport{height:350px}.globe-controls{top:8px;right:8px;gap:3px;padding:4px}.globe-controls button{width:28px;height:27px}.globe-caption{position:relative}}
