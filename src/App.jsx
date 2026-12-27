@@ -18,7 +18,7 @@ const surfaceSamples=Array.from({length:20000},(_,i)=>{const py=1-2*(i+.5)/20000
 const rankedSurface=[...surfaceSamples].sort((a,b)=>b.score-a.score);
 const landSamplePool=rankedSurface.slice(0,4100);
 const oceanSamplePool=rankedSurface.slice(4100);
-const selectSurfaceSites=(pool,count,salt)=>pool.slice().sort((a,b)=>mapHash(a.sampleId+salt,salt*13)-mapHash(b.sampleId+salt,salt*13)).slice(0,count).sort((a,b)=>a.sampleId-b.sampleId);
+const selectSurfaceSites=(pool,count,salt)=>{const candidates=[...pool].sort((a,b)=>a.sampleId-b.sampleId),selected=[],minDistance=new Float64Array(candidates.length);minDistance.fill(Infinity);let chosen=Math.floor(mapHash(salt, salt*13)*candidates.length);for(let step=0;step<count;step++){const site=candidates[chosen];selected.push(site);let farthest=-1,next=-1;for(let i=0;i<candidates.length;i++){const p=candidates[i],dx=p.sphereX-site.sphereX,dy=p.sphereY-site.sphereY,dz=p.sphereZ-site.sphereZ,dist=dx*dx+dy*dy+dz*dz;if(dist<minDistance[i])minDistance[i]=dist;if(minDistance[i]>farthest){farthest=minDistance[i];next=i}}chosen=next}return selected.sort((a,b)=>a.sampleId-b.sampleId)};
 const landCandidates=selectSurfaceSites(landSamplePool,500,71);
 const seaCandidates=selectSurfaceSites(oceanSamplePool,100,109);
 const globeSites=[...landCandidates,...seaCandidates];
