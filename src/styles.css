@@ -324,3 +324,19 @@
   .cartography-layer-key{gap:8px 12px;padding:9px 10px 0;font-size:6px}
 }
 
+
+.maps-workspace{display:flex;flex-direction:column;gap:24px}
+.maps-empty-state{min-height:420px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr);border:1px solid var(--line,#29323b);background:linear-gradient(135deg,#111923,#0b1118);overflow:hidden}
+.maps-grid-art{position:relative;min-height:420px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at center,#17344a 0%,#0b1c2a 48%,#09131e 100%)}
+.maps-grid-lines{position:absolute;inset:0;background-image:linear-gradient(#8eb8c012 1px,transparent 1px),linear-gradient(90deg,#8eb8c012 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000 25%,transparent 78%)}
+.maps-orbit{position:absolute;width:300px;height:300px;border:1px solid #78a9bb38;border-radius:50%;transform:rotate(-24deg) scaleY(.42)}
+.maps-orbit-two{width:390px;height:390px;transform:rotate(58deg) scaleY(.42);border-color:#78a9bb25}
+.maps-globe-mark{width:150px;height:150px;border:1px solid #80b6ca55;border-radius:50%;display:grid;place-items:center;color:#8bb9c9;background:radial-gradient(circle at 35% 30%,#2a5265,#102838 70%);box-shadow:0 0 80px #3c9bb322,inset 0 0 32px #6cb1c322}
+.maps-coordinate{position:absolute;font-size:9px;letter-spacing:2px;color:#9cb7c0a6}
+.maps-coordinate-a{left:24px;bottom:22px}.maps-coordinate-b{right:24px;top:22px}
+.maps-empty-copy{padding:48px 38px;display:flex;flex-direction:column;justify-content:center;border-left:1px solid var(--line,#29323b)}
+.maps-empty-copy h2{font-size:clamp(24px,3vw,34px);margin:14px 0 10px;color:#f2f4f6}
+.maps-empty-copy p{max-width:360px;color:#9ba8b4;line-height:1.75;font-size:13px}
+.maps-status{display:flex;align-items:center;gap:9px;margin-top:26px;font-size:9px;letter-spacing:1.5px;color:#a8c6b6}
+.maps-status i{width:7px;height:7px;border-radius:50%;background:#64c98a;box-shadow:0 0 10px #64c98a}
+@media(max-width:760px){.maps-empty-state{grid-template-columns:1fr}.maps-grid-art{min-height:280px}.maps-empty-copy{padding:30px 24px;border-left:0;border-top:1px solid var(--line,#29323b)}}
