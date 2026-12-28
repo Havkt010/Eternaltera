@@ -39,7 +39,7 @@ export const PACTS=pactSeeds.map(p=>({...p,regions:pactRegions.get(p.id)}));
 const pactByRegion=new Map(PACTS.flatMap(p=>p.regions.map(r=>[r.id,p])));
 const regionById=new Map(allRegions.map(r=>[r.id,r]));
 function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 358 uniquely named territories and five pacts">
- <image href="https://i.postimg.cc/LXgyXV12/Eternaltera-1.webp" x="0" y="0" width={W} height={H} preserveAspectRatio="none" draggable="false" />
+ <image href="https://i.postimg.cc/HstrJcX9/Eternaltera.jpg" x="0" y="0" width={W} height={H} preserveAspectRatio="none" draggable="false" />
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
