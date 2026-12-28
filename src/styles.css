@@ -397,3 +397,5 @@
 @media(max-width:1100px){.et-chooser-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.et-map-details{grid-template-columns:1fr}.et-chooser-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.et-pact-gate{padding:10px}.et-pact-chooser{padding:16px 12px}.et-map-toolbar span:last-child{display:none}}
 @media(max-width:480px){.et-chooser-grid{grid-template-columns:1fr}.et-map-heading{align-items:flex-start}.et-map-count{padding-top:20px}.et-map-viewport{height:350px}.et-map-legend{gap:9px 13px;font-size:6px}}
+
+.et-chooser-error{max-width:700px;margin:0 auto 16px;padding:10px 14px;border:1px solid #92545c;background:#3b2028;color:#f1c0c3;font-size:10px;text-align:center}
