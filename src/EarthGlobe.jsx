@@ -1,9 +1,24 @@
 import React,{useMemo,useRef,useState} from 'react';
 import {geoGraticule,geoOrthographic,geoPath} from 'd3-geo';
-import earth from './data/earthCountries.json';
+import atlas from './data/earthCountries.json';
 import './earth-globe.css';
 
-const features=earth.features;
+// Deterministic procedural transformation: preserve the Earth-like land/ocean ratio and
+// political-unit count, but relocate and gently deform the entire fictional world.
+const syllablesA=['Ael','Bor','Cal','Dra','Eri','Fal','Gor','Ith','Kel','Lun','Mor','Ner','Or','Pra','Quel','Rav','Syl','Tor','Ulv','Vey','Wen','Xan','Yor','Zer'];
+const syllablesB=['ara','eth','oria','uun','ovar','essa','yra','alon','eon','ira','oth','enia','aris','uma','oria','eira','une','yss','ora','iel'];
+const fictionalName=(index)=>syllablesA[(index*7+3)%syllablesA.length]+syllablesB[(index*11+5)%syllablesB.length]+' '+['Reach','March','Realm','Coast','Basin','Union','Isles','Dominion'][(index*3+1)%8];
+const rotatePoint=([lon,lat])=>{
+  const seed=2.37, rad=Math.PI/180;
+  const shiftedLon=lon+137.4+18*Math.sin((lat+11)*rad)+7*Math.sin((lon*2+31)*rad);
+  const shiftedLat=Math.max(-88,Math.min(88,lat+9*Math.sin((lon+73)*rad)*Math.cos(lat*rad)+4*Math.sin((lon*3-19)*rad)));
+  return [((shiftedLon+540)%360)-180,shiftedLat];
+};
+const transformCoordinates=value=>Array.isArray(value)&&typeof value[0]==='number'?rotatePoint(value):value.map(transformCoordinates);
+const features=atlas.features.map((feature,index)=>{
+  const name=fictionalName(index);
+  return {...feature,properties:{...feature.properties,id:'ET-'+String(index+1).padStart(3,'0'),name,sovereign:name,code:'ET'+String(index+1).padStart(3,'0')},geometry:{...feature.geometry,coordinates:transformCoordinates(feature.geometry.coordinates)}};
+});
 const landTones=['#c7d5a9','#d9c99f','#c6d0b8','#b8cda9','#d5d3a9','#b8c7c4','#e0d1ae','#c2d5c1'];
 const countryTone=feature=>{
   const code=feature.properties.code||feature.properties.id||feature.properties.name;
@@ -14,9 +29,9 @@ const countryTone=feature=>{
 const oceanTile={
   type:'ocean',
   id:'OCEAN-001',
-  name:'Global Ocean',
+  name:'World Ocean',
   kind:'One continuous maritime tile',
-  description:'All ocean surface is represented as one connected global tile.'
+  description:'All ocean surface is represented as one connected fictional-world tile.'
 };
 
 export default function EarthGlobe(){
@@ -61,7 +76,7 @@ export default function EarthGlobe(){
   const selectFeature=(feature,e)=>{
     e.stopPropagation();
     if(drag.current.moved)return;
-    setSelected({...feature.properties,type:'land',description:'Land territory following the mapped political boundary.'});
+    setSelected({...feature.properties,type:'land',description:'Fictional land territory following its randomized political boundary.'});
   };
   const selectOcean=()=>{
     if(!drag.current.moved)setSelected(oceanTile);
@@ -81,20 +96,20 @@ export default function EarthGlobe(){
   const directory=useMemo(()=>features.filter(feature=>feature.properties.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>a.properties.name.localeCompare(b.properties.name)),[search]);
   const countryPolygonCount=features.filter(feature=>feature.properties.isCountry).length;
   const territoryPolygonCount=features.length-countryPolygonCount;
-  const chooseDirectoryFeature=feature=>setSelected({...feature.properties,type:'land',description:'Mapped country or political territory following its real-world geographic boundary.'});
+  const chooseDirectoryFeature=feature=>setSelected({...feature.properties,type:'land',description:'Fictional territory following a procedurally transformed geographic boundary.'});
 
   return <div className="earth-map-page">
     <div className="page-heading earth-page-heading">
       <div>
-        <div className="section-kicker">EARTH · REAL-WORLD CARTOGRAPHY</div>
-        <h1>World <em>globe.</em></h1>
-        <p>Actual country boundaries and coastlines projected onto a rotatable Earth.</p>
+        <div className="section-kicker">ETERNALTERA PRIME · FICTIONAL CARTOGRAPHY</div>
+        <h1>Eternaltera <em>Prime.</em></h1>
+        <p>A procedurally randomized fictional world with Earth-like land and ocean proportions.</p>
       </div>
-      <div className="atlas-count"><b>{features.length}</b><span>COUNTRIES & REGIONS</span></div>
+      <div className="atlas-count"><b>{features.length}</b><span>REALMS & REGIONS</span></div>
     </div>
 
     <div className="earth-facts">
-      <div><small>COUNTRY POLYGONS</small><b>{countryPolygonCount}</b><span>Including small island states</span></div>
+      <div><small>REALM POLYGONS</small><b>{countryPolygonCount}</b><span>Including small island states</span></div>
       <div><small>OTHER TERRITORIES</small><b>{territoryPolygonCount}</b><span>Dependencies and special regions</span></div>
       <div><small>GLOBAL OCEAN</small><b>1 TILE</b><span>All connected ocean water</span></div>
     </div>
@@ -102,11 +117,11 @@ export default function EarthGlobe(){
     <div className="earth-map-layout">
       <section className="earth-map-card">
         <div className="earth-map-card-head">
-          <div><small>EARTH / POLITICAL SURFACE</small><b>Orthographic globe projection</b></div>
-          <span>NATURAL EARTH · 1:50M GEOGRAPHIC DATA</span>
+          <div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Orthographic globe projection</b></div>
+          <span>PROCEDURAL ATLAS · RANDOMIZED GEOGRAPHY</span>
         </div>
         <div className="earth-stage" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onWheel={zoomWheel}>
-          <svg className="earth-globe-svg" viewBox="0 0 880 640" role="img" aria-label="Rotatable globe of Earth with curved political borders and one continuous ocean tile">
+          <svg className="earth-globe-svg" viewBox="0 0 880 640" role="img" aria-label="Rotatable fictional-world globe with curved political borders and one continuous ocean tile">
             <defs>
               <radialGradient id="earth-ocean-gradient" cx="32%" cy="25%" r="82%">
                 <stop offset="0%" stopColor="#397b90"/>
@@ -161,10 +176,10 @@ export default function EarthGlobe(){
             <button type="button" aria-label="Zoom in" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(value=>Math.min(1.34,value+.12))}>+</button>
             <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={reset}>RESET GLOBE</button>
           </div>
-          <div className="earth-stage-caption"><span>EARTH · POLITICAL BOUNDARIES</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT A REGION</span></div>
+          <div className="earth-stage-caption"><span>ETERNALTERA PRIME · POLITICAL BOUNDARIES</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT A REGION</span></div>
         </div>
         <div className="earth-map-legend">
-          <span><i className="earth-legend-land"/>COUNTRY / TERRITORY POLYGONS</span>
+          <span><i className="earth-legend-land"/>REALM / TERRITORY POLYGONS</span>
           <span><i className="earth-legend-water"/>ONE CONTINUOUS OCEAN TILE</span>
           <span><i className="earth-legend-border"/>CURVED GEOGRAPHIC BORDERS</span>
         </div>
@@ -193,15 +208,15 @@ export default function EarthGlobe(){
 
     <section className="earth-directory">
       <div className="earth-directory-head">
-        <div><small>WORLD INDEX</small><h3>Countries & territories</h3><p>All mapped countries and political regions are included. Search to select a region directly.</p></div>
-        <label className="earth-directory-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a country or territory..." aria-label="Search countries and territories"/></label>
+        <div><small>WORLD INDEX</small><h3>Realms & territories</h3><p>All 241 fictional political regions are included. Search to select a region directly.</p></div>
+        <label className="earth-directory-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a realm or territory..." aria-label="Search fictional realms and territories"/></label>
       </div>
       <div className="earth-directory-results">
         {directory.slice(0,80).map(feature=><button type="button" key={feature.properties.id} className={landSelected&&selected.id===feature.properties.id?"active":""} onClick={()=>chooseDirectoryFeature(feature)}><span>{feature.properties.name}</span><small>{feature.properties.countryClass}</small></button>)}
         {directory.length>80&&<div className="earth-directory-more">Showing 80 of {directory.length} matches. Refine your search to narrow the list.</div>}
-        {!directory.length&&<div className="earth-directory-more">No matching country or territory.</div>}
+        {!directory.length&&<div className="earth-directory-more">No matching realm or territory.</div>}
       </div>
     </section>
-    <div className="earth-source-note">Geographic geometry: Natural Earth 1:50m Admin-0 country and territory boundaries. All 241 mapped political units are included, including small island countries. Minor offshore fragments are simplified; the entire ocean surface is one selectable maritime tile.</div>
+    <div className="earth-source-note">Procedurally randomized fictional geography derived from an Earth-like continental template. All 241 political units retain their relative scale classes and count; coastlines and placement are transformed, and the entire ocean surface is one selectable maritime tile.</div>
   </div>;
 }
