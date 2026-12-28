@@ -22,7 +22,15 @@ export const PACTS=makePacts();
 const W=1600,H=620,CELL_W=49,CELL_H=47;
 const landPath=(x,y,seed)=>{
  const r=seeded(seed);const pts=Array.from({length:44},(_,i)=>{const a=i*Math.PI*2/44,noise=.83+r()*.32;return[x+Math.cos(a)*126*noise,y+Math.sin(a)*104*noise]});
- return 'M '+pts.map((p,i)=>p.map(v=>v.toFixed(1)).join(' ')+(i===0?'':' L ')).join('')+' Z';
+ return 'M '+pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' L ')+' Z';
+};
+const edgePoints=(a,b)=>{
+ const forward=a.x<b.x||(a.x===b.x&&a.y<=b.y),u=forward?a:b,v=forward?b:a;
+ const dx=v.x-u.x,dy=v.y-u.y,len=Math.hypot(dx,dy)||1;
+ const hash=Math.sin((u.x+v.x)*12.9898+(u.y+v.y)*78.233)*43758.5453;
+ const bend=(hash-Math.floor(hash)-.5)*7;
+ const pts=[.33,.66].map(t=>({x:u.x+dx*t-(dy/len)*bend,y:u.y+dy*t+(dx/len)*bend}));
+ return forward?pts:pts.reverse();
 };
 const buildCells=(p,pi)=>{
  const r=seeded(3321+pi*421);const ox=p.x,oy=p.y;
@@ -31,7 +39,7 @@ const buildCells=(p,pi)=>{
   const col=i%4,row=Math.floor(i/4);
   const corners=[nodes[row][col],nodes[row][col+1],nodes[row+1][col+1],nodes[row+1][col]];
   const points=[];
-  corners.forEach((a,j)=>{const b=corners[(j+1)%4];points.push(a);const count=3;for(let k=1;k<count;k++){const t=k/count;const bend=(r()-.5)*7;points.push({x:a.x+(b.x-a.x)*t+(Math.abs(b.y-a.y)<1?0:bend),y:a.y+(b.y-a.y)*t+(Math.abs(b.x-a.x)<1?0:bend)});}});
+  corners.forEach((a,j)=>{const b=corners[(j+1)%4];points.push(a,...edgePoints(a,b));});
   return{...region,path:'M '+points.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join(' L ')+' Z'};
  });
 };
