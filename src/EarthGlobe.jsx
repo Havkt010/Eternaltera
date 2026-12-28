@@ -122,9 +122,9 @@ export default function EarthGlobe(){
   const moveDrag=e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;setRotation([drag.current.rotation[0]+dx*.35,Math.max(-85,Math.min(85,drag.current.rotation[1]-dy*.35))])};
   const endDrag=()=>{drag.current=null};
   const reset=()=>{setZoom(1);setRotation([0,-8]);setSelected(oceanTile)};
-  const directory=useMemo(()=>features.filter(f=>f.properties.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>a.properties.name.localeCompare(b.properties.name)),[search]);
-  const countryPolygonCount=features.filter(f=>f.properties.isCountry).length;
-  const territoryPolygonCount=features.length-countryPolygonCount;
+  const directory=useMemo(()=>biomeFeatures.filter(f=>f.properties.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>a.properties.name.localeCompare(b.properties.name)),[search]);
+  const countryPolygonCount=biomeFeatures.filter(f=>f.properties.isCountry).length;
+  const territoryPolygonCount=biomeFeatures.length-countryPolygonCount;
   const chooseDirectoryFeature=feature=>setSelected({...feature.properties,type:'land',description:'Fractal land territory with a procedurally assigned planetary biome.'});
   return <div className="earth-map-page">
     <div className="page-heading earth-page-heading"><div><div className="section-kicker">ETERNALTERA PRIME · FRACTAL CARTOGRAPHY</div><h1>Eternaltera <em>Prime.</em></h1><p>A rotatable planetary globe with fractal territorial borders, deep and shallow oceans, and a ten-biome planetary surface.</p></div><div className="atlas-count"><b>{features.length}</b><span>REALMS, REGIONS & ISLANDS</span></div></div>
@@ -133,12 +133,12 @@ export default function EarthGlobe(){
       <section className="earth-map-card">
         <div className="earth-map-card-head"><div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Fractal globe · planetary biomes</b></div><span>ROTATABLE · ZOOMABLE · BIOME SURFACE</span></div>
         <div className="earth-stage earth-fractal-stage" onWheel={zoomWheel} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-          <svg className="earth-globe-svg earth-fractal-svg" viewBox="0 0 800 800" role="img" aria-label="Rotatable globe with intricate fractal land boundaries and black ocean">
+          <svg className="earth-globe-svg earth-fractal-svg" viewBox="0 0 800 800" role="img" aria-label="Rotatable globe with fractal territorial boundaries and color-coded planetary biomes">
             <defs><clipPath id="fractal-globe-clip"><path d={spherePath}/></clipPath><radialGradient id="fractal-ocean" cx="34%" cy="28%" r="76%"><stop offset="0%" stopColor="#126c9b"/><stop offset="100%" stopColor="#063b70"/></radialGradient></defs>
             <path d={spherePath} fill="url(#fractal-ocean)" stroke="#18a6ad" strokeWidth="1.2" onClick={()=>setSelected(oceanTile)}/>
             <g clipPath="url(#fractal-globe-clip)">
               <path d={graticulePath} fill="none" stroke="#8ac5d1" strokeWidth=".5" opacity=".18" pointerEvents="none"/>
-              <g className="earth-country-layer">{countryPaths.map(({feature,d})=><path key={feature.properties.id} d={d} fill={landSelected&&selected.id===feature.properties.id?'#ffffff':biomePalette[feature.properties.biome]||'#368d48'} stroke={landSelected&&selected.id===feature.properties.id?'#ffffff':'#d7e2d5'} strokeWidth={landSelected&&selected.id===feature.properties.id?1.5:.58} strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="earth-country" role="button" tabIndex={0} aria-label={'Select '+feature.properties.name} onClick={e=>selectFeature(feature,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected({...feature.properties,type:'land',description:'Fractal land territory with a procedurally assigned planetary biome.'})}}}/>)}</g>
+              <g className="earth-country-layer">{countryPaths.map(({feature,d})=><path key={feature.properties.id} d={d} fill={landSelected&&selected.id===feature.properties.id?'#ffffff':biomePalette[feature.properties.biome]||'#368d48'} stroke={landSelected&&selected.id===feature.properties.id?'#ffffff':'#c86d78'} strokeWidth={landSelected&&selected.id===feature.properties.id?1.5:.58} strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="earth-country" role="button" tabIndex={0} aria-label={'Select '+feature.properties.name} onClick={e=>selectFeature(feature,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected({...feature.properties,type:'land',description:'Fractal land territory with a procedurally assigned planetary biome.'})}}}/>)}</g>
             </g>
           </svg>
           <div className="earth-map-controls"><button type="button" aria-label="Zoom out" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(v=>Math.max(.78,v-.12))}>−</button><button type="button" aria-label="Zoom in" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(v=>Math.min(2.1,v+.12))}>+</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={reset}>RESET GLOBE</button></div>
