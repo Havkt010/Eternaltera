@@ -1,4 +1,4 @@
-import React,{useMemo,useRef,useState} from 'react';
+import React,{useMemo,useState} from 'react';
 import {geoGraticule,geoEqualEarth,geoPath} from 'd3-geo';
 import atlas from './data/earthCountries.json';
 import './earth-globe.css';
@@ -117,7 +117,7 @@ export default function EarthGlobe(){
           <div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Equal Earth 2D map projection</b></div>
           <span>PROCEDURAL ATLAS · 30% LAND · ARCHIPELAGOS</span>
         </div>
-        <div className="earth-stage" onWheel={zoomWheel}>
+        <div className="earth-stage earth-flat-stage" onWheel={zoomWheel}>
           <svg className="earth-globe-svg" viewBox="0 0 1200 560" role="img" aria-label="Randomized fictional 2D world map with curved political borders and a continuous blue ocean">
             <defs>
               <radialGradient id="earth-ocean-gradient" cx="32%" cy="25%" r="82%">
