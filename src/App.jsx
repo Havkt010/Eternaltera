@@ -15,12 +15,10 @@ const mapHash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7+91.7)*43758.5453;return n
 const plateDot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const plateUnit=a=>{const n=Math.hypot(a.x,a.y,a.z)||1;return {x:a.x/n,y:a.y/n,z:a.z/n}};
 const tectonicPlateSpecs=[
-{name:'Asterian Plate',continent:'Asteria',crust:'Continental',lat:20,lon:-145,drift:[.72,.28],speed:.018},
-{name:'Borealis Plate',continent:'Borealis',crust:'Continental',lat:50,lon:-58,drift:[-.38,.82],speed:.014},
-{name:'Vesperan Plate',continent:'Vespera',crust:'Continental',lat:12,lon:38,drift:[-.72,-.24],speed:.016},
-{name:'Solaran Plate',continent:'Solara',crust:'Continental',lat:-28,lon:132,drift:[.62,-.42],speed:.015},
-{name:'Nemerian Plate',continent:'Nemeris',crust:'Continental',lat:-22,lon:-75,drift:[.78,.12],speed:.013},
-{name:'Drakonian Plate',continent:'Drakon',crust:'Continental',lat:66,lon:105,drift:[-.28,-.72],speed:.012},
+{name:'Asterian Plate',continent:'Asteria',crust:'Continental',landmassScale:'major',lat:18,lon:-140,drift:[.72,.28],speed:.018},
+{name:'Borealis Plate',continent:'Borealis',crust:'Continental',landmassScale:'major',lat:34,lon:-28,drift:[-.38,.82],speed:.014},
+{name:'Solaran Plate',continent:'Solara',crust:'Continental',landmassScale:'major',lat:-24,lon:122,drift:[.62,-.42],speed:.015},
+{name:'Nemerian Plate',continent:'Nemeris',crust:'Continental',landmassScale:'minor',lat:-49,lon:82,drift:[-.62,-.28],speed:.013},
 {name:'Pelagic Plate',basin:'Pelagic Ocean',crust:'Oceanic',lat:-6,lon:-175,drift:[-.58,-.52],speed:.019},
 {name:'Thalassic Plate',basin:'Thalassic Ocean',crust:'Oceanic',lat:0,lon:-98,drift:[-.56,.36],speed:.017},
 {name:'Abyssal Plate',basin:'Abyssal Ocean',crust:'Oceanic',lat:-62,lon:-18,drift:[.68,.16],speed:.014},
@@ -75,7 +73,10 @@ const sampleTectonics=(px,py,pz,x,y,lat,lon,sampleId)=>{
     const score=px*plate.seed.x+py*plate.seed.y+pz*plate.seed.z;
     if(score>adjacentScore){adjacentScore=score;adjacentContinent=plate.continent}
   }
-  const landScore=isContinental?2+tectonicRelief/18000+climateNoise*.04-gap*.025:-1+ridgeRelief/9000;
+  const smallLandmassDistance=Math.acos(clampValue(plateDot({x:px,y:py,z:pz},a.seed),-1,1));
+  const landScore=isContinental
+    ?(a.landmassScale==='minor'?2.2-smallLandmassDistance*10:2)+tectonicRelief/18000+climateNoise*.04-gap*.025
+    :-1+ridgeRelief/9000;
   return {sampleId,x,y,sphereX:px,sphereY:py,sphereZ:pz,lat,lon,score:landScore,continent:a.continent||a.basin||'Open Ocean',adjacentContinent,plateName:a.name,adjacentPlate:b.name,crustType:a.crust,tectonicSetting,boundaryInfluence,convergence,tectonicRelief,elevationMeters,climateNoise};
 };
 const surfaceSamples=Array.from({length:20000},(_,i)=>{
@@ -179,7 +180,69 @@ const biomeGradientStops=composition=>{
 };
 const hexPoints=(x,y)=>{const cx=17+x*29+(y%2)*14.5,cy=15+y*26;return Array.from({length:6},(_,i)=>(cx+15.5*Math.cos(Math.PI/3*i)).toFixed(1)+','+(cy+14*Math.sin(Math.PI/3*i)).toFixed(1)).join(' ')};
 const clipGlobePlane=(poly,a,b,c)=>{if(!poly.length)return poly;const out=[];for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],fp=a+b*p[0]+c*p[1],fq=a+b*q[0]+c*q[1],pin=fp>=-1e-10,qin=fq>=-1e-10;if(pin)out.push(p);if(pin!==qin){const t=fp/(fp-fq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])}}return out};
-const globeCellVertices=t=>{const p={x:t.sphereX,y:t.sphereY,z:t.sphereZ},ref=Math.abs(p.y)>.88?{x:1,y:0,z:0}:{x:0,y:1,z:0},u=norm3(cross3(ref,p)),v=cross3(p,u);let poly=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];for(const q of globeSites){if(q===t)continue;const other={x:q.sphereX,y:q.sphereY,z:q.sphereZ},d={x:p.x-other.x,y:p.y-other.y,z:p.z-other.z};poly=clipGlobePlane(poly,dot3(d,p)+(t.cellWeight||0)-(q.cellWeight||0),dot3(d,u),dot3(d,v));if(!poly.length)break}return poly.map(([x,y])=>norm3({x:p.x+x*u.x+y*v.x,y:p.y+x*u.y+y*v.y,z:p.z+x*u.z+y*v.z}))};
+const globeCellVertices=t=>{
+  const p={x:t.sphereX,y:t.sphereY,z:t.sphereZ};
+  const ref=Math.abs(p.y)>.88?{x:1,y:0,z:0}:{x:0,y:1,z:0};
+  const u=norm3(cross3(ref,p)),v=norm3(cross3(p,u));
+  let poly=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+  for(const q of globeSites){
+    if(q.id===t.id)continue;
+    const other={x:q.sphereX,y:q.sphereY,z:q.sphereZ};
+    const d={x:p.x-other.x,y:p.y-other.y,z:p.z-other.z};
+    poly=clipGlobePlane(poly,dot3(d,p)+(t.cellWeight||0)-(q.cellWeight||0),dot3(d,u),dot3(d,v));
+    if(!poly.length)break;
+  }
+  const base=poly.map(([x,y])=>norm3({x:p.x+x*u.x+y*v.x,y:p.y+x*u.y+y*v.y,z:p.z+x*u.z+y*v.z}));
+  if(base.length<3)return base;
+  const nearestEdge= Math.min(...base.map(vertex=>Math.acos(clampValue(dot3(p,vertex),-1,1))));
+  t.globeCellRadius=nearestEdge;
+  const shaped=[];
+  const pointKey=point=>[point.x,point.y,point.z].map(value=>Math.round(value*1e7)).join(',');
+  const idSeed=id=>[...id].reduce((sum,char,index)=>sum+char.charCodeAt(0)*(index+1),0);
+  for(let index=0;index<base.length;index++){
+    const a=base[index],b=base[(index+1)%base.length];
+    shaped.push(a);
+    const midpoint=norm3({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+    let neighbor=null,bestDifference=Infinity;
+    for(const candidate of globeSites){
+      if(candidate.id===t.id)continue;
+      const other={x:candidate.sphereX,y:candidate.sphereY,z:candidate.sphereZ};
+      const difference=Math.abs(dot3(midpoint,p)-dot3(midpoint,other));
+      if(difference<bestDifference){bestDifference=difference;neighbor=candidate}
+    }
+    if(!neighbor||bestDifference>.0018||!(t.kind==='Land'||neighbor.kind==='Land'))continue;
+    const lowerId=t.id<neighbor.id?t.id:neighbor.id;
+    const higherId=t.id<neighbor.id?neighbor.id:t.id;
+    const pairSeed=idSeed(lowerId+'|'+higherId);
+    const variation=mapHash(pairSeed,pairSeed*.731);
+    const frequency=1+Math.floor(mapHash(pairSeed+17,pairSeed*.193)*4);
+    const amplitude=(t.kind==='Land'&&neighbor.kind==='Land'?.009:.012)+variation*(t.kind==='Land'&&neighbor.kind==='Land'?.027:.030);
+    const lowCenter=t.id===lowerId?p:{x:neighbor.sphereX,y:neighbor.sphereY,z:neighbor.sphereZ};
+    const highCenter=t.id===higherId?p:{x:neighbor.sphereX,y:neighbor.sphereY,z:neighbor.sphereZ};
+    const rawNormal={x:lowCenter.x-highCenter.x,y:lowCenter.y-highCenter.y,z:lowCenter.z-highCenter.z};
+    const normal=norm3({x:rawNormal.x-dot3(rawNormal,midpoint)*midpoint.x,y:rawNormal.y-dot3(rawNormal,midpoint)*midpoint.y,z:rawNormal.z-dot3(rawNormal,midpoint)*midpoint.z});
+    const forward=pointKey(a)<=pointKey(b);
+    const start=forward?a:b,end=forward?b:a;
+    const arc=Math.acos(clampValue(dot3(start,end),-1,1));
+    const sine=Math.sin(arc);
+    const segments=14;
+    for(let step=1;step<segments;step++){
+      const fraction=step/segments;
+      const progress=forward?fraction:1-fraction;
+      const centerline=sine>1e-8
+        ?norm3({x:(Math.sin((1-progress)*arc)*start.x+Math.sin(progress*arc)*end.x)/sine,y:(Math.sin((1-progress)*arc)*start.y+Math.sin(progress*arc)*end.y)/sine,z:(Math.sin((1-progress)*arc)*start.z+Math.sin(progress*arc)*end.z)/sine})
+        :norm3({x:start.x*(1-progress)+end.x*progress,y:start.y*(1-progress)+end.y*progress,z:start.z*(1-progress)+end.z*progress});
+      const wave=Math.sin(Math.PI*progress)*(
+        .48*Math.cos(2*Math.PI*frequency*progress)+
+        .30*Math.cos(4*Math.PI*frequency*progress)+
+        .22*Math.cos(2*Math.PI*(frequency+1)*progress)
+      );
+      const offset=amplitude*wave;
+      shaped.push(norm3({x:centerline.x*Math.cos(offset)+normal.x*Math.sin(offset),y:centerline.y*Math.cos(offset)+normal.y*Math.sin(offset),z:centerline.z*Math.cos(offset)+normal.z*Math.sin(offset)}));
+    }
+  }
+  return shaped;
+};
 territoryMap.forEach(t=>{t.globeVertices=globeCellVertices(t)});
 const biomeParentRegions=(()=>{
   const land=territoryMap.filter(tile=>tile.kind==='Land');
@@ -230,7 +293,7 @@ const globeMountainConeGeometry=(tile,yaw,pitch)=>{
   const reference=Math.abs(center.y)>.88?{x:1,y:0,z:0}:{x:0,y:1,z:0};
   const tangentU=norm3(cross3(reference,center));
   const tangentV=norm3(cross3(center,tangentU));
-  const nearestVertex=Math.min(...tile.globeVertices.map(vertex=>Math.acos(clampValue(dot3(center,vertex),-1,1))));
+  const nearestVertex=tile.globeCellRadius||Math.min(...tile.globeVertices.map(vertex=>Math.acos(clampValue(dot3(center,vertex),-1,1))));
   const baseRadius=Math.max(.004,nearestVertex*.29);
   const height=clampValue(.015+(tile.elevationMeters-1800)/7000*.022,.015,.037);
   const count=8;
