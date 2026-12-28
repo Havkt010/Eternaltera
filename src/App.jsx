@@ -153,8 +153,8 @@ const seaTerritories=seaCandidates.flatMap((t,i)=>{const id='EP-S'+String(i+1).p
 const subdivisionAudit=convertedSeaGroups.map((source,index)=>({source,land:extraLandTerritories.filter(t=>Number(t.id.slice(-3))>=501+index*5&&Number(t.id.slice(-3))<506+index*5).length,sea:seaTerritories.filter(t=>Number(t.id.slice(-3))>=101+index*2&&Number(t.id.slice(-3))<103+index*2).length}));
 if(subdivisionAudit.some(group=>group.land!==5||group.sea!==2))throw new Error('Eternaltera territory subdivision integrity check failed');
 const territoryTotals={land:landTerritories.length+extraLandTerritories.length,sea:seaTerritories.length,total:landTerritories.length+extraLandTerritories.length+seaTerritories.length};
-const globeSites=[...landCandidates,...extraLandTerritories,...seaTerritories];
 const territoryMap=[...landTerritories,...extraLandTerritories,...seaTerritories];
+const globeSites=territoryMap;
 const biomeGradientStops=composition=>{
   const parts=(composition||[]).slice(0,3);
   if(!parts.length)return [<stop key="fallback" offset="0%" stopColor="#718795"/>];
