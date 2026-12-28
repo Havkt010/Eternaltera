@@ -1,91 +1,71 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Crown,MapPin,ChevronLeft,ChevronRight,Info} from 'lucide-react';
+import {Crown,MapPin,ChevronRight,Info} from 'lucide-react';
 
+const W=1600,H=900;
 const pactSeeds=[
- {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',x:70,y:90},
- {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',x:380,y:220},
- {id:'pact-solstice',name:'Solstice Pact',subtitle:'Central highland alliance',x:690,y:75},
- {id:'pact-tide',name:'Tide Pact',subtitle:'Eastern maritime alliance',x:1000,y:245},
- {id:'pact-ember',name:'Ember Pact',subtitle:'Southern continental alliance',x:1320,y:105},
+ {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',x:210,y:245},
+ {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',x:710,y:300},
+ {id:'pact-solstice',name:'Solstice Pact',subtitle:'Central highland alliance',x:1090,y:410},
+ {id:'pact-tide',name:'Tide Pact',subtitle:'Eastern maritime alliance',x:1370,y:510},
+ {id:'pact-ember',name:'Ember Pact',subtitle:'Southern continental alliance',x:690,y:710},
 ];
 const first=['Aver','Bel','Cael','Dara','Eld','Fara','Galen','Hara','Iver','Jora','Kelan','Luma','Maren','Nera','Orin','Pela','Quen','Rava','Soren','Tala','Uven','Vara','Wren','Xara','Yven','Zora'];
 const second=['dell','mere','vane','ford','hold','reach','haven','crest','fall','wyn','gard','moor','stead','watch','march','vale','shore','field','mont','port','spire','wood','cliff','cross','run','wick'];
-const seeded=(n)=>{let x=n>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}};
-const randomName=(r,i)=>{const a=first[Math.floor(r()*first.length)],b=second[Math.floor(r()*second.length)];return a+b[0].toUpperCase()+b.slice(1)+' '+String(i+1).padStart(2,'0')};
-const makePacts=()=>{
- const used=new Set();return pactSeeds.map((p,pi)=>{
-  const r=seeded(91827+pi*997);const regions=Array.from({length:12},(_,i)=>{let name=randomName(r,i+pi*12);while(used.has(name))name=randomName(r,i+pi*12)+String(i+1);used.add(name);return{id:p.id+'-r'+String(i+1).padStart(2,'0'),name,x:i%4,y:Math.floor(i/4),pactId:p.id,index:i}});
-  const capitalIndex=Math.floor(r()*12);return{...p,regions,capitalId:regions[capitalIndex].id,capitalName:regions[capitalIndex].name};
- });
-};
-export const PACTS=makePacts();
-const W=1600,H=620,CELL_W=49,CELL_H=47;
-const landPath=(x,y,seed)=>{
- const r=seeded(seed);const pts=Array.from({length:44},(_,i)=>{const a=i*Math.PI*2/44,noise=.83+r()*.32;return[x+Math.cos(a)*126*noise,y+Math.sin(a)*104*noise]});
- return 'M '+pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' L ')+' Z';
-};
-const edgePoints=(a,b)=>{
- const forward=a.x<b.x||(a.x===b.x&&a.y<=b.y),u=forward?a:b,v=forward?b:a;
- const dx=v.x-u.x,dy=v.y-u.y,len=Math.hypot(dx,dy)||1;
- const hash=Math.sin((u.x+v.x)*12.9898+(u.y+v.y)*78.233)*43758.5453;
- const bend=(hash-Math.floor(hash)-.5)*7;
- const pts=[.33,.66].map(t=>({x:u.x+dx*t-(dy/len)*bend,y:u.y+dy*t+(dx/len)*bend}));
- return forward?pts:pts.reverse();
-};
-const buildCells=(p,pi)=>{
- const r=seeded(3321+pi*421);const ox=p.x,oy=p.y;
- const nodes=Array.from({length:4},(_,row)=>Array.from({length:5},(_,col)=>({x:ox+col*CELL_W+(col===0?0:(r()-.5)*10),y:oy+row*CELL_H+(row===0?0:(r()-.5)*9)})));
- return p.regions.map((region,i)=>{
-  const col=i%4,row=Math.floor(i/4);
-  const corners=[nodes[row][col],nodes[row][col+1],nodes[row+1][col+1],nodes[row+1][col]];
-  const points=[];
-  corners.forEach((a,j)=>{const b=corners[(j+1)%4];points.push(a,...edgePoints(a,b));});
-  return{...region,path:'M '+points.map(v=>v.x.toFixed(1)+','+v.y.toFixed(1)).join(' L ')+' Z'};
- });
-};
-const pactCells=PACTS.map((p,i)=>({p,cells:buildCells(p,i),coast:landPath(p.x+CELL_W*2,p.y+CELL_H*1.5,100+i*31)}));
-function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Continuous world map with five pacts and sixty named territories">
- <rect width={W} height={H} fill="#030405"/>
- {pactCells.map(({p,cells,coast})=>{const clipId=copyId+'-'+p.id+'-coast';return <g key={p.id}>
-  <defs><clipPath id={clipId}><path d={coast}/></clipPath></defs>
-  <path d={coast} fill="#fff"/>
-  <g clipPath={`url(#${clipId})`}>{cells.map(c=><path key={c.id} d={c.path} fill="#fff" stroke="#c94e60" strokeWidth="1.45" strokeLinejoin="round" className={selectedId===c.id?'et-region selected':'et-region'} onClick={()=>onSelect(c,p)}><title>{c.name} · {p.name}</title></path>)}<g className="et-region-labels" pointerEvents="none">{cells.map(c=><text key={'label-'+c.id} x={p.x+(c.x+.5)*CELL_W} y={p.y+(c.y+.5)*CELL_H+2} textAnchor="middle">{c.name}</text>)}</g></g>
-  {cells.filter(c=>c.id===p.capitalId).map(c=><g key={'cap-'+c.id} className="et-capital" transform={`translate(${p.x+(c.x+0.5)*CELL_W},${p.y+(c.y+0.5)*CELL_H})`}><circle r="10"/><path d="M-5 3V-3L0-7L5-3V3Z"/></g>)}
-  <text x={p.x+CELL_W*2} y={p.y-16} className="et-pact-label">{p.name.toUpperCase()}</text>
- </g>})}
+const seeded=n=>{let x=n>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}};
+const randomName=(r,i)=>first[Math.floor(r()*first.length)]+second[Math.floor(r()*second.length)][0].toUpperCase()+second[Math.floor(r()*second.length)].slice(1)+' '+String(i+1).padStart(3,'0');
+
+// Hand-traced continental silhouettes, proportioned to the supplied 16:9 reference.
+const continents=[
+ [[0,105],[65,85],[120,95],[180,115],[260,105],[330,130],[420,170],[430,225],[390,265],[345,280],[320,330],[275,355],[250,410],[210,455],[145,480],[90,465],[45,490],[0,475]],
+ [[0,0],[190,0],[250,22],[340,12],[430,35],[510,20],[600,40],[660,25],[735,42],[810,25],[890,42],[970,28],[1050,45],[1110,20],[1190,30],[1280,15],[1370,38],[1470,22],[1600,55],[1600,0]],
+ [[590,120],[660,100],[720,125],[780,110],[840,130],[900,115],[940,155],[920,205],[870,235],[850,285],[800,315],[760,360],[700,375],[650,350],[610,310],[570,275],[590,225],[555,180]],
+ [[960,270],[1020,245],[1080,260],[1120,300],[1180,290],[1240,260],[1320,275],[1390,255],[1470,285],[1530,330],[1560,390],[1535,455],[1490,490],[1450,535],[1390,550],[1340,520],[1290,535],[1230,505],[1180,475],[1120,465],[1070,430],[1010,420],[970,375],[930,340]],
+ [[300,570],[360,540],[430,555],[500,590],[560,600],[620,625],[680,610],[740,635],[790,675],[840,710],[900,740],[930,790],[900,835],[820,850],[750,825],[690,845],[610,825],[540,800],[470,815],[400,790],[345,750],[300,700],[270,640]],
+ [[1000,650],[1060,630],[1120,655],[1170,690],[1220,680],[1270,710],[1320,735],[1380,725],[1430,755],[1480,790],[1530,780],[1600,800],[1600,900],[1450,900],[1370,870],[1290,885],[1200,850],[1120,830],[1050,790],[990,740]],
+ [[0,790],[80,780],[150,805],[230,790],[300,820],[360,850],[420,900],[0,900]]
+];
+const polygonPath=poly=>'M '+poly.map(p=>p.join(',')).join(' L ')+' Z';
+const landPath=continents.map(polygonPath).join(' ');
+const pointInPoly=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;}return inside;};
+const onLand=(x,y)=>continents.some(p=>pointInPoly(x,y,p));
+const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<358&&tries<300000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20);if(onLand(x,y))pts.push({x,y});}return pts;};
+const clipHalfPlane=(poly,nx,ny,c)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=nx*a.x+ny*a.y-c,db=nx*b.x+ny*b.y-c,ina=da<=1e-7,inb=db<=1e-7;if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}}return out;};
+const sites=sampleSites();
+const names=(()=>{const r=seeded(90125),used=new Set();return sites.map((p,i)=>{let n;do{const a=first[Math.floor(r()*first.length)],b=second[Math.floor(r()*second.length)];n=a+b[0].toUpperCase()+b.slice(1)+'-'+String(i+1).padStart(3,'0');}while(used.has(n));used.add(n);return n;});})();
+const allRegions=sites.map((site,i)=>{let poly=[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}];for(let j=0;j<sites.length&&poly.length;j++){if(i===j)continue;const q=sites[j],nx=q.x-site.x,ny=q.y-site.y,c=(q.x*q.x+q.y*q.y-site.x*site.x-site.y*site.y)/2;poly=clipHalfPlane(poly,nx,ny,c);}return{id:'territory-'+String(i+1).padStart(3,'0'),name:names[i],x:site.x,y:site.y,path:poly.length>2?polygonPath(poly.map(p=>[+p.x.toFixed(2),+p.y.toFixed(2)])):'',index:i};});
+const pactRegions=new Map();const claimed=new Set();
+pactSeeds.forEach((p,pi)=>{const near=allRegions.filter(r=>!claimed.has(r.id)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)).slice(0,12);near.forEach(r=>claimed.add(r.id));const r=seeded(91827+pi*997),capital=near[Math.floor(r()*near.length)];pactRegions.set(p.id,near.map((v,i)=>({...v,pactId:p.id,pactName:p.name,index:i})));p.capitalId=capital.id;p.capitalName=capital.name;});
+export const PACTS=pactSeeds.map(p=>({...p,regions:pactRegions.get(p.id)}));
+const pactByRegion=new Map(PACTS.flatMap(p=>p.regions.map(r=>[r.id,p])));
+const regionById=new Map(allRegions.map(r=>[r.id,r]));
+function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 358 uniquely named territories and five pacts">
+ <rect width={W} height={H} fill="#000"/>
+ <defs><clipPath id={copyId+'-land'}><path d={landPath}/></clipPath></defs>
+ <path d={landPath} fill="#fff"/>
+ <g clipPath={`url(#${copyId}-land)`}>{allRegions.map(region=>{const pact=pactByRegion.get(region.id);return <path key={region.id} d={region.path} fill="#fff" stroke="#c94353" strokeWidth={Math.max(.8,1.2/Math.sqrt(zoom))} strokeLinejoin="round" className={selectedId===region.id?'et-region selected':'et-region'} onClick={()=>onSelect(region,pact||null)}><title>{region.name}{pact?' · '+pact.name:' · Independent territory'}</title></path>})}
+ <g className="et-region-labels" pointerEvents="none">{allRegions.map(region=><text key={'label-'+region.id} x={region.x} y={region.y+2} textAnchor="middle">{region.name}</text>)}</g></g>
+ {PACTS.map(p=><g key={p.id} className="et-capital" transform={`translate(${regionById.get(p.capitalId).x},${regionById.get(p.capitalId).y})`}><circle r="9"/><path d="M-5 3V-3L0-7L5-3V3Z"/><title>{p.name} capital: {p.capitalName}</title></g>)}
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
- const [selectionError,setSelectionError]=useState('');
- const [zoom,setZoom]=useState(1);
- const previousZoom=useRef(1);
- useEffect(()=>{const el=viewport.current;if(!el){previousZoom.current=zoom;return;}const center=el.clientWidth/2;const ratio=zoom/previousZoom.current;el.scrollLeft=(el.scrollLeft+center)*ratio-center;previousZoom.current=zoom;},[zoom]);
- useEffect(()=>{const el=viewport.current;if(!el)return;el.scrollLeft=W;},[]);
+ const [selectionError,setSelectionError]=useState(''),[zoom,setZoom]=useState(1),previousZoom=useRef(1);
+ useEffect(()=>{const el=viewport.current;if(!el){previousZoom.current=zoom;return;}const center=el.clientWidth/2,ratio=zoom/previousZoom.current;el.scrollLeft=(el.scrollLeft+center)*ratio-center;previousZoom.current=zoom;},[zoom]);
+ useEffect(()=>{const el=viewport.current;if(el)el.scrollLeft=W;},[]);
  const worldWidth=W*zoom;
  const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<worldWidth*.45)el.scrollLeft+=worldWidth;if(el.scrollLeft>worldWidth*1.55)el.scrollLeft-=worldWidth;};
- const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(1,Math.min(1000,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault()}};
- const zoomBy=factor=>setZoom(z=>Math.max(1,Math.min(1000,z*factor)));
- const resetZoom=()=>setZoom(1);
- const start=useRef(null);
- const pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;start.current={x:e.clientX,left:viewport.current.scrollLeft,id:e.pointerId};};
- const pointerMove=e=>{if(!start.current)return;const dx=e.clientX-start.current.x;viewport.current.scrollLeft=start.current.left-dx;};
- const pointerUp=()=>{start.current=null};
- function selectRegion(region,pact){setSelected(region);setActivePact(pact)}
- async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false)}}
+ const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(1,Math.min(1000,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault();}};
+ const zoomBy=f=>setZoom(z=>Math.max(1,Math.min(1000,z*f)));
+ const start=useRef(null),pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;start.current={x:e.clientX,left:viewport.current.scrollLeft};},pointerMove=e=>{if(start.current)viewport.current.scrollLeft=start.current.left-(e.clientX-start.current.x);},pointerUp=()=>{start.current=null;};
+ function selectRegion(region,pact){setSelected(region);setActivePact(pact);}
+ async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false);}}
  return <div className="et-map-page">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>Sixty named territories · five geopolitical pacts · one continuous world.</p></div><div className="et-map-count"><b>60</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
-  <div className="et-map-frame">
-   <div className="et-map-toolbar"><span>PLANETARY ATLAS / CONTINUOUS WORLD MAP</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(1/2)} disabled={zoom<=1} aria-label="Zoom out">−</button><strong>{zoom>=100?zoom.toFixed(0):zoom>=10?zoom.toFixed(1):zoom.toFixed(2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000} aria-label="Zoom in">+</button><button type="button" onClick={resetZoom}>RESET</button><span>MAX 1000×</span></div></div>
-   <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
-    <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-a" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-b" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-c" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div></div>
-   </div>
-   <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> TERRITORIAL BORDER</span><span><i className="et-legend-sea"/> OPEN OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div>
-  </div>
-  <div className="et-map-details">
-   <div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 TERRITORIES EACH</small></div>{PACTsSafe().map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker"/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>12</strong></button>)}</div>
-   <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{activePact?.name||'Independent territory'} · {selected.id===activePact?.capitalId?'Pact capital':'Member territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a territory on the map to inspect its name and pact.</div>}{activePact&&<div className="et-capital-info"><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
-  </div>
-  {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve neighboring territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{PACTsSafe().map(p=><article key={p.id} className="et-chooser-card"><div className="et-chooser-card-top"><Crown size={18}/><span>12 TERRITORIES</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.name}</span>)}</div><button disabled={choosing} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'} <ChevronRight size={14}/></button></article>)}</div></div>}
- </div>
+ <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>358 uniquely named territories · five geopolitical pacts · continuous world.</p></div><div className="et-map-count"><b>358</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
+ <div className="et-map-frame"><div className="et-map-toolbar"><span>REFERENCE-TRACED CONTINENTAL ATLAS</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=1}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(1)}>RESET</button><span>MAX 1000×</span></div></div>
+ <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
+ <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}>{['a','b','c'].map(copy=><div className="et-map-zoom-copy" key={copy} style={{width:W*zoom,height:H*zoom}}><MapCopy copyId={'atlas-'+copy} onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div>)}</div></div>
+ <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> FRACTAL-LIKE BORDER</span><span><i className="et-legend-sea"/> OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div></div>
+ <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 TERRITORIES EACH</small></div>{PACTS.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker"/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>12</strong></button>)}</div>
+ <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{activePact?.name||'Independent territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Member territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a territory on the map to inspect its name and pact.</div>}{activePact&&<div className="et-capital-info"><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div></div>
+ {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve neighboring territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{PACTS.map(p=><article key={p.id} className="et-chooser-card"><div className="et-chooser-card-top"><Crown size={18}/><span>12 TERRITORIES</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((region,i)=><span key={region.id}>{String(i+1).padStart(2,'0')} · {region.name}</span>)}</div><button disabled={choosing} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'} <ChevronRight size={14}/></button></article>)}</div></div>}
+ </div>;
 }
-function PACTsSafe(){return PACTS;}
