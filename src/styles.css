@@ -30,7 +30,7 @@
 
 /* Eternaltera Prime territorial map */
 .territory-heading{padding-bottom:18px}
-.territory-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
+.territory-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .territory-stats>div{border:1px solid #2a3d4c;background:#101c29;padding:12px 15px}
 .territory-stats b,.territory-stats span{display:block}
 .territory-stats b{font:22px 'DM Mono';color:#e0e9ec}
