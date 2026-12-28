@@ -262,3 +262,65 @@
   .biome-composition{padding:10px}
   .biome-composition-list>div{font-size:7px}
 }
+
+/* Independent biome color fields and territorial boundary polygons */
+.territory-globe .biome-polygon{
+  stroke:none!important;
+  stroke-width:0!important;
+  pointer-events:none;
+  transition:opacity .18s,filter .18s;
+}
+.territory-globe .biome-polygon.territory-muted{
+  opacity:.12;
+  filter:saturate(.45);
+}
+.territory-globe .territory-polygon{
+  fill:transparent;
+  stroke:rgba(194,221,210,.46);
+  stroke-width:.78;
+  stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;
+  pointer-events:all;
+  cursor:pointer;
+  transition:stroke .15s,stroke-width .15s;
+}
+.territory-globe .territory-polygon:hover{
+  stroke:rgba(240,250,235,.98);
+  stroke-width:1.8;
+}
+.territory-globe .territory-polygon.territory-selected{
+  stroke:#fff0c9;
+  stroke-width:2.5;
+}
+.cartography-layer-key{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:9px 18px;
+  padding:10px 14px 0;
+  color:#8fa8b3;
+  font:7px 'DM Mono';
+  letter-spacing:.7px;
+}
+.cartography-layer-key>span{
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.cartography-layer-key i{
+  display:inline-block;
+  width:18px;
+  height:10px;
+  flex:0 0 18px;
+}
+.layer-key-biome{
+  background:linear-gradient(90deg,#285f43 0%,#8d995d 48%,#b89765 100%);
+}
+.layer-key-border{
+  border:1px solid rgba(194,221,210,.68);
+  background:transparent;
+}
+@media(max-width:520px){
+  .cartography-layer-key{gap:8px 12px;padding:9px 10px 0;font-size:6px}
+}
+
