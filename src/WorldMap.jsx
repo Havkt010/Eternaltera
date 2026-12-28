@@ -49,7 +49,7 @@ function MapCopy({onSelect,selectedId,copyId}){return <svg className="et-world-s
  {pactCells.map(({p,cells,coast})=>{const clipId=copyId+'-'+p.id+'-coast';return <g key={p.id}>
   <defs><clipPath id={clipId}><path d={coast}/></clipPath></defs>
   <path d={coast} fill="#fff"/>
-  <g clipPath={`url(#${clipId})`}>{cells.map(c=><path key={c.id} d={c.path} fill="#fff" stroke="#c94e60" strokeWidth="1.45" strokeLinejoin="round" className={selectedId===c.id?'et-region selected':'et-region'} onClick={()=>onSelect(c,p)}><title>{c.name} · {p.name}</title></path>)}</g>
+  <g clipPath={`url(#${clipId})`}>{cells.map(c=><path key={c.id} d={c.path} fill="#fff" stroke="#c94e60" strokeWidth="1.45" strokeLinejoin="round" className={selectedId===c.id?'et-region selected':'et-region'} onClick={()=>onSelect(c,p)}><title>{c.name} · {p.name}</title></path>)}<g className="et-region-labels" pointerEvents="none">{cells.map(c=><text key={'label-'+c.id} x={p.x+(c.x+.5)*CELL_W} y={p.y+(c.y+.5)*CELL_H+2} textAnchor="middle">{c.name}</text>)}</g></g>
   {cells.filter(c=>c.id===p.capitalId).map(c=><g key={'cap-'+c.id} className="et-capital" transform={`translate(${p.x+(c.x+0.5)*CELL_W},${p.y+(c.y+0.5)*CELL_H})`}><circle r="10"/><path d="M-5 3V-3L0-7L5-3V3Z"/></g>)}
   <text x={p.x+CELL_W*2} y={p.y-16} className="et-pact-label">{p.name.toUpperCase()}</text>
  </g>})}
