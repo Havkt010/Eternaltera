@@ -269,6 +269,39 @@ const archipelagoSampleCount=Math.round(surfaceSamples.length*archipelagoSurface
 const selectSurfaceSites=(pool,count,salt)=>{const candidates=[...pool].sort((a,b)=>a.sampleId-b.sampleId),selected=[],minDistance=new Float64Array(candidates.length);minDistance.fill(Infinity);let chosen=Math.floor(mapHash(salt,salt*13)*candidates.length);for(let step=0;step<count;step++){const site=candidates[chosen];selected.push(site);let farthest=-1,next=-1;for(let i=0;i<candidates.length;i++){const p=candidates[i],dx=p.sphereX-site.sphereX,dy=p.sphereY-site.sphereY,dz=p.sphereZ-site.sphereZ,dist=dx*dx+dy*dy+dz*dz;if(dist<minDistance[i])minDistance[i]=dist;if(minDistance[i]>farthest){farthest=minDistance[i];next=i}}chosen=next}return selected.sort((a,b)=>a.sampleId-b.sampleId)};
 const relaxSurfaceSites=(pool,initialSites,iterations=8)=>{let sites=initialSites.map(site=>({...site}));const count=sites.length,target=pool.length/count;for(let round=0;round<iterations;round++){const sumX=new Float64Array(count),sumY=new Float64Array(count),sumZ=new Float64Array(count),assigned=new Uint32Array(count);for(const sample of pool){let nearest=0,best=-Infinity;for(let j=0;j<count;j++){const site=sites[j],score=sample.sphereX*site.sphereX+sample.sphereY*site.sphereY+sample.sphereZ*site.sphereZ;if(score>best){best=score;nearest=j}}assigned[nearest]++;sumX[nearest]+=sample.sphereX;sumY[nearest]+=sample.sphereY;sumZ[nearest]+=sample.sphereZ}sites=sites.map((site,j)=>{if(!assigned[j])return site;const magnitude=Math.hypot(sumX[j],sumY[j],sumZ[j])||1,cx=sumX[j]/magnitude,cy=sumY[j]/magnitude,cz=sumZ[j]/magnitude,error=assigned[j]/target-1,blend=Math.max(.34,Math.min(.74,.54+error*.12)),nx=site.sphereX+(cx-site.sphereX)*blend,ny=site.sphereY+(cy-site.sphereY)*blend,nz=site.sphereZ+(cz-site.sphereZ)*blend,norm=Math.hypot(nx,ny,nz)||1,sphereX=nx/norm,sphereY=ny/norm,sphereZ=nz/norm,lat=Math.asin(Math.max(-1,Math.min(1,sphereY))),lon=Math.atan2(sphereZ,sphereX);return {...site,sphereX,sphereY,sphereZ,lat,lon,x:(lon+Math.PI)/(2*Math.PI)*40,y:(Math.PI/2-lat)/Math.PI*20}})}return sites};
 
+
+const mainlandSamplePool=rankedSurface.slice(0,mainlandSampleCount);
+const oceanSamplePool=rankedSurface.slice(mainlandSampleCount);
+const usedArchipelagoSamples=new Set();
+const archipelagoArcGroups=archipelagoCorridors.map((corridor,index)=>{
+  const corridorSampleCount=Math.floor(archipelagoSampleCount/archipelagoCorridors.length)+(index<archipelagoSampleCount%archipelagoCorridors.length?1:0);
+  const candidates=oceanSamplePool.filter(sample=>!usedArchipelagoSamples.has(sample.sampleId)).map(sample=>{
+    const metrics=measureArchipelagoCorridor({x:sample.sphereX,y:sample.sphereY,z:sample.sphereZ},corridor.points);
+    return {...sample,archipelagoDistance:metrics.distance,archipelagoProgress:metrics.progress};
+  }).sort((a,b)=>a.archipelagoDistance-b.archipelagoDistance);
+  const samples=candidates.slice(0,corridorSampleCount).map(sample=>{
+    const taper=Math.pow(Math.max(0,Math.sin(Math.PI*sample.archipelagoProgress)),.68);
+    return {
+      ...sample,
+      continent:corridor.name,
+      oceanBasin:corridor.oceanBasin,
+      islandArcName:corridor.name,
+      islandArcKey:'earth-island-arc-'+index,
+      islandArcScore:-sample.archipelagoDistance,
+      archipelagoCorridor:corridor.name,
+      isFractalIsland:true,
+      isOceanBasinIsland:true,
+      tectonicSetting:'Oceanic volcanic island arc',
+      elevationMeters:Math.round(120+taper*2800+mapHash(sample.sampleId,index+31)*520)
+    };
+  });
+  samples.forEach(sample=>usedArchipelagoSamples.add(sample.sampleId));
+  return {key:'earth-island-arc-'+index,name:corridor.name,index,oceanBasin:corridor.oceanBasin,points:corridor.points,samples};
+});
+const archipelagoSamplePool=archipelagoArcGroups.flatMap(group=>group.samples);
+if(archipelagoSamplePool.length!==archipelagoSampleCount)throw new Error('Eternaltera Earth island allocation integrity check failed');
+const seaSamplePool=oceanSamplePool.filter(sample=>!usedArchipelagoSamples.has(sample.sampleId));
+const landSamplePool=[...mainlandSamplePool,...archipelagoSamplePool];
 const countryLandAreaKm2=[16378410,9326410,9147593,9093507,8460415,7682300,2973190,2736690,2699700,2381741,2267048,2149690,1943945,1811569,1759540,1731671,1553556,1531595,1279996,1266700,1259200,1246700,1220190,1214470,1096570,1083300,1038700,1025520,995450,910768,885800,882050,856690,823290,786380,769632,743812,743398,653508,652230,644329,640427,627337,622984,581540,579300,569140,566730,527968,510890,498980,472710,469930,452860,446300,437367,425400,407284,397302,386847,365957,364485,349390,341500,329613,318000,311888,310070,309500,303815,298170,295717,276841,273800,262443,257670,245717,241930,231291,230800,227533,202900,197100,196850,192530,191800,183630,176520,175015,156000,155360,143686,141510,130170,128900,120538,119990,112760,111890,108489,107160,103800,101000,100830,99909,96320,94080,91260,91119,88794,88384,83600,82650,82520,77187,74340,71620,69490,68883,62732,62610,62230,55974,54385,51200,51060,48320,48105,42434,42388,39997,38140,33893,32891,30360,30280,28470,28120,28051,27986,27560,27400,25680,25433,24668,23180,22810,21497,20720,20151,18272,17820,17200,14874,13452,12189,11586,10830,10230,10120,10010,9241,6000,5270,5128,4033,2821,2574,2030,1861,964,811,778,750,717,716,702,606,468,459,455,442,431,389,340,316,298,261,181,160,61,26,21,2,0];
 const minimumCountryVisualAreaKm2=150000;
 const countryAreaAssignments=countryLandAreaKm2.map((area,index)=>({
@@ -304,40 +337,6 @@ const seaCandidates=seaRegionPlans.flatMap(plan=>{
   }));
 });
 if(landCandidates.length!==195||seaCandidates.length!==7)throw new Error('Eternaltera Earth territory allocation integrity check failed');
-const mainlandSamplePool=rankedSurface.slice(0,mainlandSampleCount);
-const oceanSamplePool=rankedSurface.slice(mainlandSampleCount);
-const usedArchipelagoSamples=new Set();
-const archipelagoArcGroups=archipelagoCorridors.map((corridor,index)=>{
-  const corridorSampleCount=Math.floor(archipelagoSampleCount/archipelagoCorridors.length)+(index<archipelagoSampleCount%archipelagoCorridors.length?1:0);
-  const candidates=oceanSamplePool.filter(sample=>!usedArchipelagoSamples.has(sample.sampleId)).map(sample=>{
-    const metrics=measureArchipelagoCorridor({x:sample.sphereX,y:sample.sphereY,z:sample.sphereZ},corridor.points);
-    return {...sample,archipelagoDistance:metrics.distance,archipelagoProgress:metrics.progress};
-  }).sort((a,b)=>a.archipelagoDistance-b.archipelagoDistance);
-  const samples=candidates.slice(0,corridorSampleCount).map(sample=>{
-    const taper=Math.pow(Math.max(0,Math.sin(Math.PI*sample.archipelagoProgress)),.68);
-    return {
-      ...sample,
-      continent:corridor.name,
-      oceanBasin:corridor.oceanBasin,
-      islandArcName:corridor.name,
-      islandArcKey:'earth-island-arc-'+index,
-      islandArcScore:-sample.archipelagoDistance,
-      archipelagoCorridor:corridor.name,
-      isFractalIsland:true,
-      isOceanBasinIsland:true,
-      tectonicSetting:'Oceanic volcanic island arc',
-      elevationMeters:Math.round(120+taper*2800+mapHash(sample.sampleId,index+31)*520)
-    };
-  });
-  samples.forEach(sample=>usedArchipelagoSamples.add(sample.sampleId));
-  return {key:'earth-island-arc-'+index,name:corridor.name,index,oceanBasin:corridor.oceanBasin,points:corridor.points,samples};
-});
-const archipelagoSamplePool=archipelagoArcGroups.flatMap(group=>group.samples);
-if(archipelagoSamplePool.length!==archipelagoSampleCount)throw new Error('Eternaltera Earth island allocation integrity check failed');
-const seaSamplePool=oceanSamplePool.filter(sample=>!usedArchipelagoSamples.has(sample.sampleId));
-const landSamplePool=[...mainlandSamplePool,...archipelagoSamplePool];
-const landCandidates=relaxSurfaceSites(landSamplePool,selectSurfaceSites(landSamplePool,500,714),8);
-const seaCandidates=relaxSurfaceSites(seaSamplePool,selectSurfaceSites(seaSamplePool,100,1108),8);
 const biomeNames=['Tropical rainforest','Temperate forest','Grassland','Desert','Tundra','Alpine','Savanna','Wetlands'];
 const seaBiomeNames=['Pacific ocean','Atlantic ocean','Indian ocean','Southern ocean','Arctic ocean'];
 const biomeColors={'Tropical rainforest':'#286347','Temperate forest':'#47764a','Grassland':'#91a65e','Desert':'#c1a16c','Tundra':'#9aa99d','Alpine':'#d0d4c7','Savanna':'#b49a5b','Wetlands':'#4d7763','Pelagic ocean':'#1c5270','Pacific ocean':'#205675','Atlantic ocean':'#1b526d','Indian ocean':'#245f76','Southern ocean':'#163d58','Arctic ocean':'#426d83','Coral reef':'#398d8b','Kelp forest':'#376b59','Polar ocean':'#83aebe','Hydrothermal vents':'#80695e','Ocean trench':'#17344f'};
@@ -391,6 +390,7 @@ const makeTerrainTile=(tile,id,kind)=>{
 const landTerritories=landCandidates.map((t,i)=>makeTerrainTile(t,'EP-L'+String(i+1).padStart(3,'0'),'Land'));
 const seaTerritories=seaCandidates.map((t,i)=>makeTerrainTile({...t,continent:t.seaRegionName},'EP-S'+String(i+1).padStart(3,'0'),'Open sea'));
 const dot3=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const cross3=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
 const norm3=a=>{const n=Math.hypot(a.x,a.y,a.z)||1;return {x:a.x/n,y:a.y/n,z:a.z/n}};
 const territoryTotals={land:landTerritories.length,sea:seaTerritories.length,total:landTerritories.length+seaTerritories.length};
 const territoryMap=[...landTerritories,...seaTerritories];
