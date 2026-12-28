@@ -43,11 +43,10 @@ const islandArcCatalog={
   'Eos Plate|Pelagic Plate':{name:'Eos–Pelagic Chain',centers:[-170,-145,-120,-60,-25,10,35,155,175]}
 };
 const archipelagoCorridors=[
-  {name:'North Pacific Aleutian Arc',oceanBasin:'Pelagic Ocean',points:[[55,160],[52,174],[48,-172],[43,-158],[37,-146],[30,-137]]},
-  {name:'South Pacific Island Arc',oceanBasin:'Pelagic Ocean',points:[[-12,130],[-20,145],[-28,158],[-38,172],[-48,178]]},
-  {name:'Caribbean Antilles Arc',oceanBasin:'Meridian Ocean',points:[[25,-86],[20,-78],[16,-70],[13,-62],[10,-55]]},
-  {name:'Indonesian Sunda Arc',oceanBasin:'Meridian Ocean',points:[[18,92],[10,104],[2,114],[-7,123],[-15,132],[-22,140]]},
-  {name:'South Atlantic Ridge Isles',oceanBasin:'Meridian Ocean',points:[[-48,-28],[-34,-22],[-18,-18],[-2,-16],[14,-18],[28,-25]]}
+  {name:'Hawaiian Island Chain',oceanBasin:'Pelagic Ocean',points:[[18,-155],[19.5,-160],[21,-165],[22.5,-170],[24,-176],[25,178]]},
+  {name:'Indonesian Equatorial Archipelago',oceanBasin:'Meridian Ocean',points:[[6,95],[1,101],[-5,107],[-8,114],[-8,122],[-5,130],[1,137],[5,132]]},
+  {name:'Japanese Island Arc',oceanBasin:'Pelagic Ocean',points:[[30,129],[33,133],[36,137],[39,141],[42,145],[45,150]]},
+  {name:'British Isles Archipelago',oceanBasin:'Meridian Ocean',points:[[49,-11],[51,-10],[53,-8],[55,-7],[57,-6],[59,-5],[61,-2]]}
 ];
 const archipelagoVector=([lat,lon])=>{
   const latitude=lat*Math.PI/180,longitude=lon*Math.PI/180,cosine=Math.cos(latitude);
