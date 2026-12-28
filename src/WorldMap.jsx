@@ -38,8 +38,14 @@ pactSeeds.forEach((p,pi)=>{const near=allRegions.filter(r=>!claimed.has(r.id)).s
 export const PACTS=pactSeeds.map(p=>({...p,regions:pactRegions.get(p.id)}));
 const pactByRegion=new Map(PACTS.flatMap(p=>p.regions.map(r=>[r.id,p])));
 const regionById=new Map(allRegions.map(r=>[r.id,r]));
-function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 182 uniquely named territories and five pacts">
+function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Interactive world map with 182 named territories">
+ <defs><clipPath id={`land-clip-${copyId}`}><path d={landPath}/></clipPath></defs>
  <image href="https://i.postimg.cc/HstrJcX9/Eternaltera.jpg" x="0" y="0" width={W} height={H} preserveAspectRatio="none" draggable="false" />
+ <g clipPath={`url(#land-clip-${copyId})`}>
+  {allRegions.map(region=><path key={region.id} d={region.path} className={`et-region ${selectedId===region.id?'selected':''}`} fill="rgba(255,255,255,.015)" stroke="#c94e60" strokeWidth={1.35} vectorEffect="non-scaling-stroke" role="button" tabIndex="0" aria-label={region.name} onClick={()=>onSelect(region,pactByRegion.get(region.id)||null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(region,pactByRegion.get(region.id)||null)}}}/>)}
+  <g className="et-region-labels">{allRegions.map(region=><text key={region.id+'-label'} x={region.x} y={region.y} textAnchor="middle" pointerEvents="none">{region.name}</text>)}</g>
+  {PACTS.map(p=>{const cap=regionById.get(p.capitalId);return cap?<g key={p.id} className="et-capital"><circle cx={cap.x} cy={cap.y} r="5"/><path d={`M ${cap.x-2.4} ${cap.y+1} L ${cap.x} ${cap.y-2.8} L ${cap.x+2.4} ${cap.y+1} Z`}/></g>:null})}
+ </g>
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
