@@ -1,5 +1,5 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {geoGraticule,geoOrthographic,geoPath} from 'd3-geo';
+import {geoGraticule,geoEqualEarth,geoPath} from 'd3-geo';
 import atlas from './data/earthCountries.json';
 import './earth-globe.css';
 
@@ -62,58 +62,28 @@ const oceanTile={
 };
 
 export default function EarthGlobe(){
-  const [rotation,setRotation]=useState({longitude:0,latitude:0});
   const [zoom,setZoom]=useState(1);
   const [selected,setSelected]=useState(oceanTile);
   const [search,setSearch]=useState('');
-  const drag=useRef({pointerId:null,moved:false});
-
-  const projection=useMemo(()=>geoOrthographic()
-    .translate([440,320])
-    .scale(238*zoom)
-    .rotate([rotation.longitude,rotation.latitude,0])
-    .clipAngle(90)
-    .precision(.65),[rotation,zoom]);
+  const mapCollection=useMemo(()=>({type:'FeatureCollection',features}),[]);
+  const projection=useMemo(()=>{
+    const p=geoEqualEarth().fitExtent([[24,24],[1176,536]],mapCollection).precision(.45);
+    p.scale(p.scale()*zoom);
+    return p;
+  },[mapCollection,zoom]);
   const path=useMemo(()=>geoPath(projection),[projection]);
-  const spherePath=useMemo(()=>path({type:'Sphere'}),[path]);
-  const graticulePath=useMemo(()=>path(geoGraticule().step([30,30])()),[path]);
+  const graticulePath=useMemo(()=>path(geoGraticule().step([30,20])()),[path]);
   const countryPaths=useMemo(()=>features.map(feature=>({feature,d:path(feature)})).filter(item=>item.d),[path]);
-
-  const startDrag=e=>{
-    if(e.pointerType==='mouse'&&e.button!==0)return;
-    drag.current={pointerId:e.pointerId,moved:false,x:e.clientX,y:e.clientY,longitude:rotation.longitude,latitude:rotation.latitude};
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const moveDrag=e=>{
-    const current=drag.current;
-    if(current.pointerId!==e.pointerId)return;
-    const dx=e.clientX-current.x,dy=e.clientY-current.y;
-    if(Math.hypot(dx,dy)>3)current.moved=true;
-    if(current.moved){
-      setRotation({
-        longitude:current.longitude+dx*.34,
-        latitude:Math.max(-85,Math.min(85,current.latitude-dy*.34))
-      });
-    }
-  };
-  const endDrag=e=>{
-    if(drag.current.pointerId!==e.pointerId)return;
-    drag.current.pointerId=null;
-  };
   const selectFeature=(feature,e)=>{
     e.stopPropagation();
-    if(drag.current.moved)return;
     setSelected({...feature.properties,type:'land',description:'Fictional land territory following its randomized political boundary.'});
   };
-  const selectOcean=()=>{
-    if(!drag.current.moved)setSelected(oceanTile);
-  };
+  const selectOcean=()=>setSelected(oceanTile);
   const zoomWheel=e=>{
     e.preventDefault();
-    setZoom(value=>Math.max(.78,Math.min(1.34,value*(e.deltaY<0?1.08:.93))));
+    setZoom(value=>Math.max(.8,Math.min(2.2,value*(e.deltaY<0?1.08:.93))));
   };
   const reset=()=>{
-    setRotation({longitude:0,latitude:0});
     setZoom(1);
     setSelected(oceanTile);
   };
@@ -130,7 +100,7 @@ export default function EarthGlobe(){
       <div>
         <div className="section-kicker">ETERNALTERA PRIME · FICTIONAL CARTOGRAPHY</div>
         <h1>Eternaltera <em>Prime.</em></h1>
-        <p>A newly randomized fictional world with approximately 30% land, 70% ocean, and extensive archipelagos.</p>
+        <p>A randomized 2D world map with a 30% land target, broad oceans, and scattered archipelagos.</p>
       </div>
       <div className="atlas-count"><b>{features.length}</b><span>REALMS, REGIONS & ISLANDS</span></div>
     </div>
@@ -144,11 +114,11 @@ export default function EarthGlobe(){
     <div className="earth-map-layout">
       <section className="earth-map-card">
         <div className="earth-map-card-head">
-          <div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Orthographic globe projection</b></div>
+          <div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Equal Earth 2D map projection</b></div>
           <span>PROCEDURAL ATLAS · 30% LAND · ARCHIPELAGOS</span>
         </div>
-        <div className="earth-stage" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onWheel={zoomWheel}>
-          <svg className="earth-globe-svg" viewBox="0 0 880 640" role="img" aria-label="Rotatable fictional-world globe with curved political borders and one continuous ocean tile">
+        <div className="earth-stage" onWheel={zoomWheel}>
+          <svg className="earth-globe-svg" viewBox="0 0 1200 560" role="img" aria-label="Randomized fictional 2D world map with curved political borders and a continuous blue ocean">
             <defs>
               <radialGradient id="earth-ocean-gradient" cx="32%" cy="25%" r="82%">
                 <stop offset="0%" stopColor="#55a9f0"/>
@@ -170,8 +140,7 @@ export default function EarthGlobe(){
                 <feGaussianBlur stdDeviation="18"/>
               </filter>
             </defs>
-            <ellipse cx="440" cy="601" rx="208" ry="16" fill="#000811" opacity=".42" filter="url(#earth-shadow)"/>
-            <path d={spherePath} className="earth-ocean-sphere" fill="url(#earth-ocean-gradient)" stroke="#78bfff" strokeWidth="1.1" onClick={selectOcean}/>
+            <rect x="0" y="0" width="1200" height="560" fill="url(#earth-ocean-gradient)" onClick={selectOcean}/>
             <path d={graticulePath} className="earth-graticule" fill="none" stroke="#a9d5d7" strokeOpacity=".17" strokeWidth=".65" pointerEvents="none"/>
             <g className="earth-country-layer">
               {countryPaths.map(({feature,d})=>{
@@ -194,16 +163,14 @@ export default function EarthGlobe(){
                 />;
               })}
             </g>
-            <path d={spherePath} fill="url(#earth-shade)" pointerEvents="none"/>
-            <path d={spherePath} fill="url(#earth-atmosphere)" stroke="#9bd7ff" strokeOpacity=".55" strokeWidth="2.2" pointerEvents="none"/>
-            <path d={spherePath} fill="none" stroke="#83c9ff" strokeOpacity=".25" strokeWidth="5" pointerEvents="none"/>
+
           </svg>
           <div className="earth-map-controls">
             <button type="button" aria-label="Zoom out" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(value=>Math.max(.78,value-.12))}>−</button>
             <button type="button" aria-label="Zoom in" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(value=>Math.min(1.34,value+.12))}>+</button>
-            <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={reset}>RESET GLOBE</button>
+            <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={reset}>RESET MAP</button>
           </div>
-          <div className="earth-stage-caption"><span>ETERNALTERA PRIME · POLITICAL BOUNDARIES</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT A REGION</span></div>
+          <div className="earth-stage-caption"><span>ETERNALTERA PRIME · POLITICAL BOUNDARIES</span><span>SCROLL TO ZOOM · SELECT A REGION</span></div>
         </div>
         <div className="earth-map-legend">
           <span><i className="earth-legend-land"/>REALM / TERRITORY POLYGONS</span>
