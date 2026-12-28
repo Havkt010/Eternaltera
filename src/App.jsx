@@ -43,11 +43,11 @@ const islandArcCatalog={
   'Eos Plate|Pelagic Plate':{name:'Eos–Pelagic Chain',centers:[-170,-145,-120,-60,-25,10,35,155,175]}
 };
 const archipelagoCorridors=[
-  {name:'Pelagic Northern Chain',oceanBasin:'Pelagic Ocean',points:[[54,-176],[51,-158],[45,-140],[38,-122],[30,-106],[22,-94]]},
-  {name:'Pelagic Southern Chain',oceanBasin:'Pelagic Ocean',points:[[-42,-174],[-38,-156],[-32,-138],[-25,-120],[-17,-102],[-10,-88]]},
-  {name:'Meridian Western Chain',oceanBasin:'Meridian Ocean',points:[[26,4],[20,20],[12,36],[4,52],[-5,68],[-14,82]]},
-  {name:'Meridian Southern Chain',oceanBasin:'Meridian Ocean',points:[[-66,8],[-59,24],[-50,40],[-40,56],[-29,71],[-18,84]]},
-  {name:'Meridian Eastern Chain',oceanBasin:'Meridian Ocean',points:[[12,166],[3,151],[-7,137],[-17,124],[-27,112],[-36,101]]}
+  {name:'North Pacific Aleutian Arc',oceanBasin:'Pelagic Ocean',points:[[55,160],[52,174],[48,-172],[43,-158],[37,-146],[30,-137]]},
+  {name:'South Pacific Island Arc',oceanBasin:'Pelagic Ocean',points:[[-12,130],[-20,145],[-28,158],[-38,172],[-48,178]]},
+  {name:'Caribbean Antilles Arc',oceanBasin:'Meridian Ocean',points:[[25,-86],[20,-78],[16,-70],[13,-62],[10,-55]]},
+  {name:'Indonesian Sunda Arc',oceanBasin:'Meridian Ocean',points:[[18,92],[10,104],[2,114],[-7,123],[-15,132],[-22,140]]},
+  {name:'South Atlantic Ridge Isles',oceanBasin:'Meridian Ocean',points:[[-48,-28],[-34,-22],[-18,-18],[-2,-16],[14,-18],[28,-25]]}
 ];
 const archipelagoVector=([lat,lon])=>{
   const latitude=lat*Math.PI/180,longitude=lon*Math.PI/180,cosine=Math.cos(latitude);
@@ -94,6 +94,23 @@ const measureArchipelagoCorridor=(point,points)=>{
     travelled+=length;
   });
   return {distance:bestDistance,progress:bestProgress};
+};
+const earthLongitudeDelta=(longitude,center)=>((longitude-center+540)%360)-180;
+const earthEllipseScore=(lat,lon,centerLat,centerLon,radiusLat,radiusLon)=>{
+  const dx=earthLongitudeDelta(lon,centerLon)*Math.cos(centerLat*Math.PI/180)/radiusLon;
+  const dy=(lat-centerLat)/radiusLat;
+  return 1-Math.sqrt(dx*dx+dy*dy);
+};
+const earthContinentShape=(lat,lon,sampleId)=>{
+  const na=Math.max(earthEllipseScore(lat,lon,48,-108,25,48),earthEllipseScore(lat,lon,64,-151,13,22),earthEllipseScore(lat,lon,18,-89,18,13));
+  const sa=Math.max(earthEllipseScore(lat,lon,-16,-62,35,19),earthEllipseScore(lat,lon,5,-78,13,10));
+  const africaEurasia=Math.max(earthEllipseScore(lat,lon,52,72,27,83),earthEllipseScore(lat,lon,8,21,34,23),earthEllipseScore(lat,lon,37,15,15,27));
+  const antarctica=lat<0?1-Math.abs(lat+82)/10:-2;
+  const australia=earthEllipseScore(lat,lon,-25,135,15,23);
+  const scores={Asteria:Math.max(na,sa,earthEllipseScore(lat,lon,8,-83,10,8)),Borealis:africaEurasia,Solara:antarctica,Nemeris:australia};
+  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  const coastNoise=(mapHash(sampleId+701,Math.floor(lat*7)+19)-.5)*.105+(mapHash(sampleId+1709,Math.floor(lon*5)+43)-.5)*.065;
+  return {continent:ranked[0][0],shapeScore:ranked[0][1]+coastNoise};
 };
 const sampleTectonics=(px,py,pz,x,y,lat,lon,sampleId)=>{
   let first=null,second=null;
@@ -150,10 +167,11 @@ const sampleTectonics=(px,py,pz,x,y,lat,lon,sampleId)=>{
     if(score>adjacentScore){adjacentScore=score;adjacentContinent=plate.continent}
   }
   const smallLandmassDistance=Math.acos(Math.max(-1,Math.min(1,plateDot({x:px,y:py,z:pz},a.seed))));
+  const earthShape=earthContinentShape(lat*180/Math.PI,lon*180/Math.PI,sampleId);
   const landScore=isContinental
-    ?(a.landmassScale==='minor'?2.2-smallLandmassDistance*10:2)+tectonicRelief/18000+climateNoise*.04-gap*.025
+    ?earthShape.shapeScore+tectonicRelief/150000+climateNoise*.025-gap*.008
     :-1+ridgeRelief/9000;
-  return {sampleId,x,y,sphereX:px,sphereY:py,sphereZ:pz,lat,lon,score:landScore,continent:a.continent||a.basin||'Open Ocean',oceanBasin,adjacentContinent,plateName:a.name,adjacentPlate:b.name,crustType:a.crust,tectonicSetting,boundaryInfluence,convergence,tectonicRelief,elevationMeters,islandArcKey,islandArcName,islandArcScore,islandArcElevationMeters,islandArcAngle,climateNoise};
+  return {sampleId,x,y,sphereX:px,sphereY:py,sphereZ:pz,lat,lon,score:landScore,continent:isContinental?earthShape.continent:(a.continent||a.basin||'Open Ocean'),oceanBasin,adjacentContinent,plateName:a.name,adjacentPlate:b.name,crustType:a.crust,tectonicSetting,boundaryInfluence,convergence,tectonicRelief,elevationMeters,islandArcKey,islandArcName,islandArcScore,islandArcElevationMeters,islandArcAngle,climateNoise};
 };
 const surfaceSamples=Array.from({length:20000},(_,i)=>{
   const py=1-2*(i+.5)/20000,r=Math.sqrt(1-py*py),angle=i*2.399963229728653,px=r*Math.cos(angle),pz=r*Math.sin(angle),lat=Math.asin(py),lon=Math.atan2(pz,px),x=(lon+Math.PI)/(2*Math.PI)*40,y=(Math.PI/2-lat)/Math.PI*20;
