@@ -181,3 +181,84 @@
   .territory-globe{width:100%}
   .globe-caption{font-size:6px;padding:8px 6px 0}
 }
+
+
+/* Tectonic relief and per-tile biome composition */
+.territory-globe .territory-cell.territory-mountain{
+  stroke:rgba(225,220,185,.68);
+  stroke-width:1;
+}
+.biome-composition{
+  margin-top:15px;
+  padding:12px;
+  border:1px solid #334a55;
+  background:linear-gradient(145deg,#12232e,#0b1823);
+}
+.biome-composition-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-bottom:10px;
+  color:#c1d4d1;
+  font:7px 'DM Mono';
+  letter-spacing:.8px;
+}
+.biome-composition-head small{
+  color:#7893a1;
+  font:6px 'DM Mono';
+}
+.biome-composition-bar{
+  display:flex;
+  width:100%;
+  height:9px;
+  overflow:hidden;
+  border:1px solid #314755;
+  background:#0a1621;
+}
+.biome-composition-bar i{display:block;height:100%;min-width:1px}
+.biome-composition-list{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:7px;
+  margin-top:11px;
+}
+.biome-composition-list>div{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:9px;
+  color:#9fb2bb;
+  font-size:8px;
+}
+.biome-composition-list>div>span{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+}
+.biome-composition-list>div>span i{
+  width:8px;
+  height:8px;
+  flex:0 0 8px;
+  border:1px solid #b9c9c377;
+}
+.biome-composition-list b{
+  color:#e0e9e7;
+  font:8px 'DM Mono';
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+}
+.territory-inspector .inspector-rows b{
+  line-height:1.45;
+}
+.territory-inspector .inspector-rows>div{
+  padding:9px 0;
+}
+@media(max-width:800px){
+  .biome-composition-list{grid-template-columns:1fr 1fr}
+}
+@media(max-width:520px){
+  .biome-composition{padding:10px}
+  .biome-composition-list>div{font-size:7px}
+}
