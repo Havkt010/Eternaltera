@@ -39,12 +39,7 @@ export const PACTS=pactSeeds.map(p=>({...p,regions:pactRegions.get(p.id)}));
 const pactByRegion=new Map(PACTS.flatMap(p=>p.regions.map(r=>[r.id,p])));
 const regionById=new Map(allRegions.map(r=>[r.id,r]));
 function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 358 uniquely named territories and five pacts">
- <rect width={W} height={H} fill="#000"/>
- <defs><clipPath id={copyId+'-land'}><path d={landPath}/></clipPath></defs>
- <path d={landPath} fill="#fff"/>
- <g clipPath={`url(#${copyId}-land)`}>{allRegions.map(region=>{const pact=pactByRegion.get(region.id);return <path key={region.id} d={region.path} fill="#fff" stroke="#c94353" strokeWidth={Math.max(.8,1.2/Math.sqrt(zoom))} strokeLinejoin="round" className={selectedId===region.id?'et-region selected':'et-region'} onClick={()=>onSelect(region,pact||null)}><title>{region.name}{pact?' · '+pact.name:' · Independent territory'}</title></path>})}
- <g className="et-region-labels" pointerEvents="none">{allRegions.map(region=><text key={'label-'+region.id} x={region.x} y={region.y+2} textAnchor="middle">{region.name}</text>)}</g></g>
- {PACTS.map(p=><g key={p.id} className="et-capital" transform={`translate(${regionById.get(p.capitalId).x},${regionById.get(p.capitalId).y})`}><circle r="9"/><path d="M-5 3V-3L0-7L5-3V3Z"/><title>{p.name} capital: {p.capitalName}</title></g>)}
+ <image href="https://i.postimg.cc/LXgyXV12/Eternaltera-1.webp" x="0" y="0" width={W} height={H} preserveAspectRatio="none" draggable="false" />
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
