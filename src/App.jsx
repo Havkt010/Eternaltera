@@ -149,8 +149,8 @@ const earthPolygonScore=(lat,lon,points)=>{
     minimumDistance=Math.min(minimumDistance,Math.hypot(a.x+dx*fraction,a.y+dy*fraction));
   }
   return inside
-    ?.22+Math.min(12,minimumDistance)*.012
-    :-Math.min(180,minimumDistance)*.018;
+    ? 0.22+Math.min(12,minimumDistance)*0.012
+    : -Math.min(180,minimumDistance)*0.018;
 };
 const earthContinentPolygons=[
   {name:'North America',rings:[
@@ -181,8 +181,8 @@ const earthContinentShape=(lat,lon,sampleId)=>{
     score:Math.max(...region.rings.map(ring=>earthPolygonScore(lat,lon,ring)))
   }));
   const antarctica=lat< -65
-    ?.22+Math.min(25,-lat-65)*.01
-    :-Math.max(0,lat+65)*.018;
+    ? 0.22+Math.min(25,-lat-65)*0.01
+    : -Math.max(0,lat+65)*0.018;
   scores.push({name:'Antarctica',score:antarctica});
   const ranked=scores.sort((a,b)=>b.score-a.score);
   const coastNoise=(mapHash(sampleId+701,Math.floor(lat*7)+19)-.5)*.085
