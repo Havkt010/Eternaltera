@@ -351,7 +351,7 @@
 .et-map-count b{font:17px 'DM Mono';color:#e8f0f2}.et-map-count span{font:7px 'DM Mono';letter-spacing:1px;color:#8198a7}
 .et-map-frame{border:1px solid #354958;background:#090e13;box-shadow:0 18px 45px #0005;overflow:hidden}
 .et-map-toolbar{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;background:#111b24;border-bottom:1px solid #34434d;color:#9db0b9;font:7px 'DM Mono';letter-spacing:1px}
-.et-map-viewport{width:100%;height:clamp(360px,56.25vw,720px);overflow-x:auto;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#9d4b58 #090e13;overscroll-behavior-x:contain;cursor:grab;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.et-map-viewport{width:100%;height:clamp(360px,56.25vw,720px);overflow-x:auto;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#9d4b58 #090e13;overscroll-behavior-x:contain;cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
 .et-map-viewport:active{cursor:grabbing}
 .et-map-track{display:flex;width:max-content;height:100%}
 .et-world-svg{display:block;flex:0 0 1600px;width:1600px;height:100%;min-height:300px;background:#030405}
