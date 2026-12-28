@@ -42,18 +42,58 @@ const islandArcCatalog={
   'Borealis Plate|Pax Plate':{name:'Borealis–Pax Chain',centers:[128,148,168,-176]},
   'Eos Plate|Pelagic Plate':{name:'Eos–Pelagic Chain',centers:[-170,-145,-120,-60,-25,10,35,155,175]}
 };
-const islandArcHalfWidth=5*Math.PI/180;
-const allocateArcCount=(total,weights,minimum=0)=>{
-  const base=minimum*weights.length;
-  if(base>total)throw new Error('Archipelago fragment allocation exceeds its total');
-  const weightTotal=weights.reduce((sum,value)=>sum+value,0)||1;
-  const remaining=total-base;
-  const raw=weights.map(value=>remaining*value/weightTotal);
-  const result=raw.map(value=>minimum+Math.floor(value));
-  let leftovers=total-result.reduce((sum,value)=>sum+value,0);
-  const order=raw.map((value,index)=>({index,remainder:value-Math.floor(value)})).sort((a,b)=>b.remainder-a.remainder);
-  for(let i=0;i<leftovers;i++)result[order[i%order.length].index]++;
-  return result;
+const archipelagoCorridors=[
+  {name:'Pelagic Northern Chain',oceanBasin:'Pelagic Ocean',points:[[54,-176],[51,-158],[45,-140],[38,-122],[30,-106],[22,-94]]},
+  {name:'Pelagic Southern Chain',oceanBasin:'Pelagic Ocean',points:[[-42,-174],[-38,-156],[-32,-138],[-25,-120],[-17,-102],[-10,-88]]},
+  {name:'Meridian Western Chain',oceanBasin:'Meridian Ocean',points:[[26,4],[20,20],[12,36],[4,52],[-5,68],[-14,82]]},
+  {name:'Meridian Southern Chain',oceanBasin:'Meridian Ocean',points:[[-66,8],[-59,24],[-50,40],[-40,56],[-29,71],[-18,84]]},
+  {name:'Meridian Eastern Chain',oceanBasin:'Meridian Ocean',points:[[12,166],[3,151],[-7,137],[-17,124],[-27,112],[-36,101]]}
+];
+const archipelagoVector=([lat,lon])=>{
+  const latitude=lat*Math.PI/180,longitude=lon*Math.PI/180,cosine=Math.cos(latitude);
+  return {x:cosine*Math.cos(longitude),y:Math.sin(latitude),z:cosine*Math.sin(longitude)};
+};
+const archipelagoDot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const archipelagoCross=(a,b)=>({x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x});
+const archipelagoUnit=a=>{
+  const length=Math.hypot(a.x,a.y,a.z)||1;
+  return {x:a.x/length,y:a.y/length,z:a.z/length};
+};
+const archipelagoAngle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,archipelagoDot(a,b))));
+const measureArchipelagoCorridor=(point,points)=>{
+  let bestDistance=Infinity,bestProgress=0,totalLength=0;
+  const segments=points.slice(0,-1).map((entry,index)=>{
+    const start=archipelagoVector(entry),end=archipelagoVector(points[index+1]),length=archipelagoAngle(start,end);
+    totalLength+=length;
+    return {start,end,length};
+  });
+  let travelled=0;
+  segments.forEach(({start,end,length})=>{
+    const normal=archipelagoUnit(archipelagoCross(start,end));
+    const projection=archipelagoUnit({
+      x:point.x-archipelagoDot(point,normal)*normal.x,
+      y:point.y-archipelagoDot(point,normal)*normal.y,
+      z:point.z-archipelagoDot(point,normal)*normal.z
+    });
+    const candidates=[projection,{x:-projection.x,y:-projection.y,z:-projection.z}];
+    let segmentPoint=null,along=0;
+    for(const candidate of candidates){
+      const fromStart=archipelagoAngle(start,candidate),toEnd=archipelagoAngle(candidate,end);
+      if(fromStart+toEnd<=length+.002){
+        segmentPoint=candidate;along=fromStart;break;
+      }
+    }
+    if(segmentPoint){
+      const distance=archipelagoAngle(point,segmentPoint);
+      if(distance<bestDistance){bestDistance=distance;bestProgress=(travelled+along)/Math.max(.0001,totalLength)}
+    }else{
+      const startDistance=archipelagoAngle(point,start),endDistance=archipelagoAngle(point,end);
+      if(startDistance<bestDistance){bestDistance=startDistance;bestProgress=travelled/Math.max(.0001,totalLength)}
+      if(endDistance<bestDistance){bestDistance=endDistance;bestProgress=(travelled+length)/Math.max(.0001,totalLength)}
+    }
+    travelled+=length;
+  });
+  return {distance:bestDistance,progress:bestProgress};
 };
 const sampleTectonics=(px,py,pz,x,y,lat,lon,sampleId)=>{
   let first=null,second=null;
@@ -129,37 +169,42 @@ const mainlandSamplePool=rankedSurface.slice(0,mainlandSampleCount);
 const oceanSamplePool=rankedSurface.slice(mainlandSampleCount);
 const selectSurfaceSites=(pool,count,salt)=>{const candidates=[...pool].sort((a,b)=>a.sampleId-b.sampleId),selected=[],minDistance=new Float64Array(candidates.length);minDistance.fill(Infinity);let chosen=Math.floor(mapHash(salt,salt*13)*candidates.length);for(let step=0;step<count;step++){const site=candidates[chosen];selected.push(site);let farthest=-1,next=-1;for(let i=0;i<candidates.length;i++){const p=candidates[i],dx=p.sphereX-site.sphereX,dy=p.sphereY-site.sphereY,dz=p.sphereZ-site.sphereZ,dist=dx*dx+dy*dy+dz*dz;if(dist<minDistance[i])minDistance[i]=dist;if(minDistance[i]>farthest){farthest=minDistance[i];next=i}}chosen=next}return selected.sort((a,b)=>a.sampleId-b.sampleId)};
 const relaxSurfaceSites=(pool,initialSites,iterations=8)=>{let sites=initialSites.map(site=>({...site}));const count=sites.length,target=pool.length/count;for(let round=0;round<iterations;round++){const sumX=new Float64Array(count),sumY=new Float64Array(count),sumZ=new Float64Array(count),assigned=new Uint32Array(count);for(const sample of pool){let nearest=0,best=-Infinity;for(let j=0;j<count;j++){const site=sites[j],score=sample.sphereX*site.sphereX+sample.sphereY*site.sphereY+sample.sphereZ*site.sphereZ;if(score>best){best=score;nearest=j}}assigned[nearest]++;sumX[nearest]+=sample.sphereX;sumY[nearest]+=sample.sphereY;sumZ[nearest]+=sample.sphereZ}sites=sites.map((site,j)=>{if(!assigned[j])return site;const magnitude=Math.hypot(sumX[j],sumY[j],sumZ[j])||1,cx=sumX[j]/magnitude,cy=sumY[j]/magnitude,cz=sumZ[j]/magnitude,error=assigned[j]/target-1,blend=Math.max(.34,Math.min(.74,.54+error*.12)),nx=site.sphereX+(cx-site.sphereX)*blend,ny=site.sphereY+(cy-site.sphereY)*blend,nz=site.sphereZ+(cz-site.sphereZ)*blend,norm=Math.hypot(nx,ny,nz)||1,sphereX=nx/norm,sphereY=ny/norm,sphereZ=nz/norm,lat=Math.asin(Math.max(-1,Math.min(1,sphereY))),lon=Math.atan2(sphereZ,sphereX);return {...site,sphereX,sphereY,sphereZ,lat,lon,x:(lon+Math.PI)/(2*Math.PI)*40,y:(Math.PI/2-lat)/Math.PI*20}})}return sites};
-const archipelagoSamplesPerChain=archipelagoSampleCount/Object.keys(islandArcCatalog).length;
-const archipelagoSitesPerChain=24;
-const archipelagoArcGroups=Object.entries(islandArcCatalog).map(([key,spec],index)=>{
-  const candidates=oceanSamplePool.filter(sample=>sample.islandArcKey===key&&Number.isFinite(sample.islandArcScore)&&Number.isFinite(sample.islandArcAngle));
-  const windows=spec.centers.map((center,fragmentIndex)=>({
-    fragmentIndex,
-    center:center*Math.PI/180,
-    candidates:candidates.filter(sample=>{
-      const delta=Math.atan2(Math.sin(sample.islandArcAngle-center*Math.PI/180),Math.cos(sample.islandArcAngle-center*Math.PI/180));
-      return Math.abs(delta)<=islandArcHalfWidth;
-    })
-  })).filter(window=>window.candidates.length>=12);
-  if(!windows.length)throw new Error('Eternaltera tectonic island chain has no viable fragments: '+key);
-  const sampleAllocations=allocateArcCount(archipelagoSamplesPerChain,windows.map(window=>window.candidates.length),0);
-  const segments=windows.map((window,i)=>({
-    fragmentIndex:window.fragmentIndex+1,
-    samples:[...window.candidates].sort((a,b)=>b.islandArcScore-a.islandArcScore).slice(0,sampleAllocations[i])
+const archipelagoSamplesPerChain=archipelagoSampleCount/archipelagoCorridors.length;
+const archipelagoSitesPerChain=6;
+const usedArchipelagoSamples=new Set();
+const archipelagoArcGroups=archipelagoCorridors.map((corridor,index)=>{
+  const corridorCandidates=oceanSamplePool.filter(sample=>!usedArchipelagoSamples.has(sample.sampleId)).map(sample=>{
+    const metrics=measureArchipelagoCorridor({x:sample.sphereX,y:sample.sphereY,z:sample.sphereZ},corridor.points);
+    return {...sample,archipelagoDistance:metrics.distance,archipelagoProgress:metrics.progress};
+  }).sort((a,b)=>a.archipelagoDistance-b.archipelagoDistance);
+  const samples=corridorCandidates.slice(0,archipelagoSamplesPerChain).map((sample,sampleIndex)=>({
+    ...sample,
+    islandArcName:corridor.name,
+    islandArcKey:'mid-ocean-'+index,
+    islandArcScore:-sample.archipelagoDistance,
+    oceanBasin:corridor.oceanBasin,
+    islandArcElevationMeters:Math.round(120+Math.pow(Math.max(0,Math.sin(Math.PI*sample.archipelagoProgress)),.68)*3700+mapHash(sample.sampleId,index+31)*420)
   }));
-  const siteAllocations=allocateArcCount(archipelagoSitesPerChain,segments.map(segment=>segment.samples.length),2);
-  return {key,name:spec.name,index,segments:segments.map((segment,i)=>({...segment,siteCount:siteAllocations[i]}))};
+  if(samples.length!==archipelagoSamplesPerChain)throw new Error('Eternaltera mid-ocean archipelago sample allocation failed: '+corridor.name);
+  samples.forEach(sample=>usedArchipelagoSamples.add(sample.sampleId));
+  return {key:'mid-ocean-'+index,name:corridor.name,index,oceanBasin:corridor.oceanBasin,points:corridor.points,samples};
 });
-const archipelagoSamplePool=archipelagoArcGroups.flatMap(group=>group.segments.flatMap(segment=>segment.samples));
-if(archipelagoSamplePool.length!==archipelagoSampleCount||archipelagoArcGroups.some(group=>group.segments.reduce((sum,segment)=>sum+segment.samples.length,0)!==archipelagoSamplesPerChain))throw new Error('Eternaltera archipelago surface allocation integrity check failed');
-const archipelagoFragmentCount=archipelagoArcGroups.reduce((sum,group)=>sum+group.segments.length,0);
+const archipelagoSamplePool=archipelagoArcGroups.flatMap(group=>group.samples);
+if(archipelagoSamplePool.length!==archipelagoSampleCount)throw new Error('Eternaltera archipelago surface allocation integrity check failed');
+const archipelagoFragmentCount=archipelagoArcGroups.length*archipelagoSitesPerChain;
 const archipelagoSampleIds=new Set(archipelagoSamplePool.map(sample=>sample.sampleId));
 const seaSamplePool=oceanSamplePool.filter(sample=>!archipelagoSampleIds.has(sample.sampleId));
 const landCandidates=relaxSurfaceSites(mainlandSamplePool,selectSurfaceSites(mainlandSamplePool,500,71),8);
-const archipelagoCandidates=archipelagoArcGroups.flatMap(group=>group.segments.flatMap(segment=>{
-  const sites=relaxSurfaceSites(segment.samples,selectSurfaceSites(segment.samples,segment.siteCount,311+group.index*37+segment.fragmentIndex),5);
-  return sites.map(site=>({...site,continent:group.name,archipelagoFragment:segment.fragmentIndex,elevationMeters:site.islandArcElevationMeters,tectonicSetting:'Volcanic island arc'}));
-}));
+const archipelagoCandidates=archipelagoArcGroups.flatMap(group=>{
+  const seedPool=group.samples.filter(sample=>sample.archipelagoProgress>.075&&sample.archipelagoProgress<.91);
+  if(seedPool.length<archipelagoSitesPerChain)throw new Error('Eternaltera island-chain submerged-tip allocation failed: '+group.name);
+  const sites=relaxSurfaceSites(seedPool,selectSurfaceSites(seedPool,archipelagoSitesPerChain,311+group.index*37),3);
+  return sites.map((site,index)=>{
+    const progress=measureArchipelagoCorridor({x:site.sphereX,y:site.sphereY,z:site.sphereZ},group.points).progress;
+    const taper=Math.pow(Math.max(0,Math.sin(Math.PI*progress)),.68);
+    return {...site,continent:group.name,archipelagoFragment:index+1,archipelagoCorridor:group.name,isFractalIsland:true,oceanBasin:group.oceanBasin,islandArcName:group.name,elevationMeters:Math.round(120+taper*3700+mapHash(site.sampleId,group.index+71)*420),tectonicSetting:'Mid-ocean volcanic island chain'};
+  });
+});
 const seaCandidates=relaxSurfaceSites(seaSamplePool,selectSurfaceSites(seaSamplePool,100,109),8);
 const biomeNames=['Tropical rainforest','Temperate forest','Grassland','Desert','Tundra','Alpine','Savanna','Wetlands'];
 const seaBiomeNames=['Pelagic ocean'];
@@ -218,7 +263,7 @@ const norm3=a=>{const n=Math.hypot(a.x,a.y,a.z)||1;return {x:a.x/n,y:a.y/n,z:a.z
 const makeChildSite=(site,a,b,scale,id,kind)=>{const p={x:site.sphereX,y:site.sphereY,z:site.sphereZ},ref=Math.abs(p.y)>.88?{x:1,y:0,z:0}:{x:0,y:1,z:0},u=norm3(cross3(ref,p)),v=norm3(cross3(p,u)),q=norm3({x:p.x+(a*u.x+b*v.x)*scale,y:p.y+(a*u.y+b*v.y)*scale,z:p.z+(a*u.z+b*v.z)*scale}),lat=Math.asin(Math.max(-1,Math.min(1,q.y))),lon=Math.atan2(q.z,q.x);return {...site,sampleId:site.sampleId*1000+Number(id.slice(-3)),sphereX:q.x,sphereY:q.y,sphereZ:q.z,lat,lon,x:(lon+Math.PI)/(2*Math.PI)*40,y:(Math.PI/2-lat)/Math.PI*20,id,kind,cellWeight:kind==='Open sea'?0.0008:0}};
 const splitSeaGroups=seaCandidates.flatMap((site,i)=>{const parentId='EP-S'+String(i+1).padStart(3,'0'),groupIndex=convertedSeaGroups.indexOf(parentId);if(groupIndex<0)return [];const landOffsets=[[-3.0,0],[-2.35,0],[-.65,0],[.65,0],[2.35,0]],seaOffsets=[[-1.45,0],[1.45,0]];return [...landOffsets.map(([a,b],j)=>({...makeChildSite(site,a,b,.035,'EP-L'+String(501+groupIndex*5+j).padStart(3,'0'),'Land'),continent:'Outer Island Chain '+(groupIndex+1),tectonicSetting:'Volcanic island arc'})),...seaOffsets.map(([a,b],j)=>makeChildSite(site,a,b,.060,'EP-S'+String(101+groupIndex*2+j).padStart(3,'0'),'Open sea'))]});
 const extraLandTerritories=splitSeaGroups.filter(t=>t.kind==='Land').map(t=>makeTerrainTile(t,t.id,'Land'));
-const archipelagoTerritories=archipelagoCandidates.map((t,i)=>makeTerrainTile({...t,continent:t.islandArcName||t.continent,elevationMeters:t.islandArcElevationMeters,tectonicSetting:'Volcanic island arc'},'EP-L'+String(521+i).padStart(3,'0'),'Land'));
+const archipelagoTerritories=archipelagoCandidates.map((t,i)=>makeTerrainTile({...t,continent:t.continent,elevationMeters:t.elevationMeters,tectonicSetting:t.tectonicSetting,isFractalIsland:true},'EP-L'+String(521+i).padStart(3,'0'),'Land'));
 const replacementSeaTerritories=new Map(splitSeaGroups.filter(t=>t.kind==='Open sea').map(t=>[t.id,t]));
 const seaTerritories=seaCandidates.flatMap((t,i)=>{const id='EP-S'+String(i+1).padStart(3,'0');if(convertedSeaIds.has(id))return [];return [makeTerrainTile({...t,continent:t.oceanBasin||'Pelagic Ocean'},id,'Open sea')]}).concat([...replacementSeaTerritories.values()].map(t=>makeTerrainTile({...t,continent:t.oceanBasin||t.continent||'Pelagic Ocean'},t.id,'Open sea')));
 const subdivisionAudit=convertedSeaGroups.map((source,index)=>({source,land:extraLandTerritories.filter(t=>Number(t.id.slice(-3))>=501+index*5&&Number(t.id.slice(-3))<506+index*5).length,sea:seaTerritories.filter(t=>Number(t.id.slice(-3))>=101+index*2&&Number(t.id.slice(-3))<103+index*2).length}));
@@ -286,8 +331,9 @@ const globeCellVertices=t=>{
     const higherId=t.id<neighbor.id?neighbor.id:t.id;
     const pairSeed=idSeed(lowerId+'|'+higherId);
     const variation=mapHash(pairSeed,pairSeed*.731);
-    const frequency=1+Math.floor(mapHash(pairSeed+17,pairSeed*.193)*4);
-    const requestedAmplitude=(t.kind==='Land'&&neighbor.kind==='Land'?.009:.012)+variation*(t.kind==='Land'&&neighbor.kind==='Land'?.027:.030);
+    const isFractalIslandEdge=Boolean(t.isFractalIsland||neighbor.isFractalIsland);
+    const frequency=(isFractalIslandEdge?3:1)+Math.floor(mapHash(pairSeed+17,pairSeed*.193)*(isFractalIslandEdge?7:4));
+    const requestedAmplitude=isFractalIslandEdge?.018+variation*.034:(t.kind==='Land'&&neighbor.kind==='Land'?.009:.012)+variation*(t.kind==='Land'&&neighbor.kind==='Land'?.027:.030);
     const lowCenter=t.id===lowerId?p:{x:neighbor.sphereX,y:neighbor.sphereY,z:neighbor.sphereZ};
     const highCenter=t.id===higherId?p:{x:neighbor.sphereX,y:neighbor.sphereY,z:neighbor.sphereZ};
     const rawNormal={x:lowCenter.x-highCenter.x,y:lowCenter.y-highCenter.y,z:lowCenter.z-highCenter.z};
@@ -297,18 +343,16 @@ const globeCellVertices=t=>{
     const arc=Math.acos(clampValue(dot3(start,end),-1,1));
     const amplitude=Math.min(requestedAmplitude,Math.max(.002,arc*.18));
     const sine=Math.sin(arc);
-    const segments=14;
+    const segments=isFractalIslandEdge?36:14;
     for(let step=1;step<segments;step++){
       const fraction=step/segments;
       const progress=forward?fraction:1-fraction;
       const centerline=sine>1e-8
         ?norm3({x:(Math.sin((1-progress)*arc)*start.x+Math.sin(progress*arc)*end.x)/sine,y:(Math.sin((1-progress)*arc)*start.y+Math.sin(progress*arc)*end.y)/sine,z:(Math.sin((1-progress)*arc)*start.z+Math.sin(progress*arc)*end.z)/sine})
         :norm3({x:start.x*(1-progress)+end.x*progress,y:start.y*(1-progress)+end.y*progress,z:start.z*(1-progress)+end.z*progress});
-      const wave=Math.sin(Math.PI*progress)*(
-        .48*Math.cos(2*Math.PI*frequency*progress)+
-        .30*Math.cos(4*Math.PI*frequency*progress)+
-        .22*Math.cos(2*Math.PI*(frequency+1)*progress)
-      );
+      const wave=Math.sin(Math.PI*progress)*(isFractalIslandEdge
+        ?.34*Math.cos(2*Math.PI*frequency*progress)+.27*Math.sin(4*Math.PI*frequency*progress+variation*Math.PI*2)+.21*Math.cos(8*Math.PI*frequency*progress)+.12*Math.sin(16*Math.PI*frequency*progress+variation*3)
+        :.48*Math.cos(2*Math.PI*frequency*progress)+.30*Math.cos(4*Math.PI*frequency*progress)+.22*Math.cos(2*Math.PI*(frequency+1)*progress));
       const offset=amplitude*wave;
       shaped.push(norm3({x:centerline.x*Math.cos(offset)+normal.x*Math.sin(offset),y:centerline.y*Math.cos(offset)+normal.y*Math.sin(offset),z:centerline.z*Math.cos(offset)+normal.z*Math.sin(offset)}));
     }
