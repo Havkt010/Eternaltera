@@ -102,3 +102,13 @@
   .earth-map-page .earth-fractal-stage .earth-map-controls{left:10px;bottom:10px}
   .earth-map-page .earth-fractal-stage .earth-stage-caption{right:10px;bottom:14px;font-size:7px}
 }
+
+/* Planetary biome atlas legend */
+.biome-globe-legend{justify-content:flex-start;gap:10px 13px;padding:13px 16px}
+.biome-globe-legend span{font-size:7px;letter-spacing:.45px;white-space:nowrap}
+.biome-globe-legend i{width:11px;height:11px;flex:0 0 11px;border:1px solid #ffffff44}
+.earth-fractal-stage{background:radial-gradient(ellipse at 50% 45%,#174d70 0%,#0b3155 55%,#061c35 100%)}
+.earth-fractal-svg{filter:drop-shadow(0 22px 34px #0009)}
+.earth-fractal-svg .earth-country{stroke:#c86d78;stroke-width:.58;stroke-linejoin:round}
+.earth-fractal-svg .earth-country:hover{stroke:#fff0d0;stroke-width:1.4;filter:brightness(1.15)}
+@media(max-width:620px){.biome-globe-legend{gap:8px 10px;padding:10px}.biome-globe-legend span{font-size:6px}}
