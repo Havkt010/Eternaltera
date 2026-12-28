@@ -9,16 +9,42 @@ const syllablesA=['Ael','Bor','Cal','Dra','Eri','Fal','Gor','Ith','Kel','Lun','M
 const syllablesB=['ara','eth','oria','uun','ovar','essa','yra','alon','eon','ira','oth','enia','aris','uma','oria','eira','une','yss','ora','iel'];
 const fictionalName=(index)=>syllablesA[(index*7+3)%syllablesA.length]+syllablesB[(index*11+5)%syllablesB.length]+' '+['Reach','March','Realm','Coast','Basin','Union','Isles','Dominion'][(index*3+1)%8];
 const rotatePoint=([lon,lat])=>{
-  const seed=2.37, rad=Math.PI/180;
-  const shiftedLon=lon+137.4+18*Math.sin((lat+11)*rad)+7*Math.sin((lon*2+31)*rad);
-  const shiftedLat=Math.max(-88,Math.min(88,lat+9*Math.sin((lon+73)*rad)*Math.cos(lat*rad)+4*Math.sin((lon*3-19)*rad)));
+  const rad=Math.PI/180;
+  // New deterministic seed: a different axial rotation and continental deformation.
+  const shiftedLon=lon-82.6+23*Math.sin((lat+37)*rad)+11*Math.sin((lon*1.7-14)*rad)+5*Math.cos((lat+lon)*rad);
+  const shiftedLat=Math.max(-86,Math.min(86,lat+13*Math.sin((lon-41)*rad)*Math.cos(lat*rad)+6*Math.sin((lon*2+67)*rad)));
   return [((shiftedLon+540)%360)-180,shiftedLat];
 };
 const transformCoordinates=value=>Array.isArray(value)&&typeof value[0]==='number'?rotatePoint(value):value.map(transformCoordinates);
-const features=atlas.features.map((feature,index)=>{
-  const name=fictionalName(index);
+const baseFeatures=atlas.features.map((feature,index)=>{
+  const name=fictionalName(index+37);
   return {...feature,properties:{...feature.properties,id:'ET-'+String(index+1).padStart(3,'0'),name,sovereign:name,code:'ET'+String(index+1).padStart(3,'0')},geometry:{...feature.geometry,coordinates:transformCoordinates(feature.geometry.coordinates)}};
 });
+// Twenty scattered archipelagos, each with seven irregular islands. Coordinates are
+// generated in the transformed world's ocean spaces and remain stable across reloads.
+const archipelagoSeeds=[[-148,18],[-126,-12],[-103,34],[-78,-28],[-42,8],[-18,-39],[16,24],[39,-16],[68,42],[91,-31],[119,12],[143,-22],[165,37],[-171,-43],[-151,-55],[-94,-52],[-8,57],[57,-55],[108,58],[178,-8]];
+const islandRing=(cx,cy,rx,ry,seed)=>{
+  const points=[];
+  for(let i=0;i<14;i++){
+    const angle=(Math.PI*2*i)/13;
+    const wobble=0.68+(((i*7+seed*3)%11)/20);
+    const x=cx+Math.cos(angle)*rx*wobble;
+    const y=Math.max(-82,Math.min(82,cy+Math.sin(angle)*ry*wobble));
+    points.push([((x+540)%360)-180,y]);
+  }
+  return [points];
+};
+const archipelagoFeatures=archipelagoSeeds.flatMap(([cx,cy],group)=>Array.from({length:7},(_,island)=>{
+  const offset=island-3;
+  const x=cx+offset*(1.35+(group%3)*.18)+Math.sin((island+group)*1.8)*.8;
+  const y=cy+Math.sin((island+group)*1.15)*(1.1+(group%2)*.5);
+  const rx=.72+((group*3+island*5)%5)*.09;
+  const ry=.48+((group*7+island*2)%4)*.08;
+  const index=group*7+island;
+  const name=syllablesA[(group*5+island*3)%syllablesA.length]+syllablesB[(group*7+island*11)%syllablesB.length]+' Isle';
+  return {type:'Feature',properties:{id:'ARC-'+String(index+1).padStart(3,'0'),name,sovereign:'Independent archipelago',code:'ARC'+String(index+1).padStart(3,'0'),status:'Archipelago territory',areaKm2:Math.round(1200+rx*ry*85000),islandParts:1,isCountry:false,countryClass:'Archipelago'},geometry:{type:'Polygon',coordinates:islandRing(x,y,rx,ry,index+1)}};
+}));
+const features=[...baseFeatures,...archipelagoFeatures];
 const landTones=['#c7d5a9','#d9c99f','#c6d0b8','#b8cda9','#d5d3a9','#b8c7c4','#e0d1ae','#c2d5c1'];
 const countryTone=feature=>{
   const code=feature.properties.code||feature.properties.id||feature.properties.name;
@@ -103,22 +129,22 @@ export default function EarthGlobe(){
       <div>
         <div className="section-kicker">ETERNALTERA PRIME · FICTIONAL CARTOGRAPHY</div>
         <h1>Eternaltera <em>Prime.</em></h1>
-        <p>A procedurally randomized fictional world with Earth-like land and ocean proportions.</p>
+        <p>A newly randomized fictional world with approximately 30% land, 70% ocean, and extensive archipelagos.</p>
       </div>
-      <div className="atlas-count"><b>{features.length}</b><span>REALMS & REGIONS</span></div>
+      <div className="atlas-count"><b>{features.length}</b><span>REALMS, REGIONS & ISLANDS</span></div>
     </div>
 
     <div className="earth-facts">
       <div><small>REALM POLYGONS</small><b>{countryPolygonCount}</b><span>Including small island states</span></div>
       <div><small>OTHER TERRITORIES</small><b>{territoryPolygonCount}</b><span>Dependencies and special regions</span></div>
-      <div><small>GLOBAL OCEAN</small><b>1 TILE</b><span>All connected ocean water</span></div>
+      <div><small>LAND / OCEAN</small><b>30% / 70%</b><span>One connected global ocean tile</span></div>
     </div>
 
     <div className="earth-map-layout">
       <section className="earth-map-card">
         <div className="earth-map-card-head">
           <div><small>ETERNALTERA PRIME / POLITICAL SURFACE</small><b>Orthographic globe projection</b></div>
-          <span>PROCEDURAL ATLAS · RANDOMIZED GEOGRAPHY</span>
+          <span>PROCEDURAL ATLAS · 30% LAND · ARCHIPELAGOS</span>
         </div>
         <div className="earth-stage" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onWheel={zoomWheel}>
           <svg className="earth-globe-svg" viewBox="0 0 880 640" role="img" aria-label="Rotatable fictional-world globe with curved political borders and one continuous ocean tile">
@@ -208,7 +234,7 @@ export default function EarthGlobe(){
 
     <section className="earth-directory">
       <div className="earth-directory-head">
-        <div><small>WORLD INDEX</small><h3>Realms & territories</h3><p>All 241 fictional political regions are included. Search to select a region directly.</p></div>
+        <div><small>WORLD INDEX</small><h3>Realms & territories</h3><p>All original political regions plus 140 generated islands are included. Search to select a region directly.</p></div>
         <label className="earth-directory-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a realm or territory..." aria-label="Search fictional realms and territories"/></label>
       </div>
       <div className="earth-directory-results">
