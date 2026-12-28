@@ -184,7 +184,7 @@ const biomeParentRegions=(()=>{
   const parent=land.map((_,index)=>index);
   const find=index=>{while(parent[index]!==index){parent[index]=parent[parent[index]];index=parent[index]}return index};
   const join=(a,b)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA};
-  const nearby=land.map((tile,index)=>land.map((other,otherIndex)=>({otherIndex,distance:2-2*clampValue(dot3(tile,other),-1,1)})).filter(entry=>entry.otherIndex!==index).sort((a,b)=>a.distance-b.distance).slice(0,6));
+  const nearby=land.map((tile,index)=>land.map((other,otherIndex)=>({otherIndex,distance:2-2*clampValue(dot3({x:tile.sphereX,y:tile.sphereY,z:tile.sphereZ},{x:other.sphereX,y:other.sphereY,z:other.sphereZ}),-1,1)})).filter(entry=>entry.otherIndex!==index).sort((a,b)=>a.distance-b.distance).slice(0,6));
   nearby.forEach((neighbors,index)=>neighbors.forEach(({otherIndex})=>{
     if(land[index].biomeComposition[0].name===land[otherIndex].biomeComposition[0].name)join(index,otherIndex);
   }));
@@ -195,7 +195,9 @@ const biomeParentRegions=(()=>{
     return biomeA.localeCompare(biomeB)||a[0].id.localeCompare(b[0].id);
   });
   return ordered.map((members,index)=>{
-    const center=norm3(members.reduce((sum,tile)=>({x:sum.x+tile.sphereX,y:sum.y+tile.sphereY,z:sum.z+tile.sphereZ}),{x:0,y:0,z:0}));
+    const centerSum=members.reduce((sum,tile)=>({x:sum.x+tile.sphereX,y:sum.y+tile.sphereY,z:sum.z+tile.sphereZ}),{x:0,y:0,z:0});
+    const centerMagnitude=Math.hypot(centerSum.x,centerSum.y,centerSum.z);
+    const center=centerMagnitude<.12?{x:members[0].sphereX,y:members[0].sphereY,z:members[0].sphereZ}:norm3(centerSum);
     const totals=new Map();
     members.forEach(tile=>(tile.biomeComposition||[]).forEach(part=>totals.set(part.name,(totals.get(part.name)||0)+part.percentage)));
     const primary=members[0].biomeComposition[0].name;
