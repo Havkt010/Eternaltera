@@ -22,7 +22,8 @@ const oceanTile={
 export default function EarthGlobe(){
   const [rotation,setRotation]=useState({longitude:0,latitude:0});
   const [zoom,setZoom]=useState(1);
-  const [selected,setSelected]=useState(oceanTile);\n  const [search,setSearch]=useState('');
+  const [selected,setSelected]=useState(oceanTile);
+  const [search,setSearch]=useState('');
   const drag=useRef({pointerId:null,moved:false});
 
   const projection=useMemo(()=>geoOrthographic()
@@ -76,7 +77,11 @@ export default function EarthGlobe(){
   };
 
   const landSelected=selected.type==='land';
-  const selectedArea=landSelected?Number(selected.areaKm2||0):0;\n  const directory=useMemo(()=>features.filter(feature=>feature.properties.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>a.properties.name.localeCompare(b.properties.name)),[search]);\n  const countryPolygonCount=features.filter(feature=>feature.properties.isCountry).length;\n  const territoryPolygonCount=features.length-countryPolygonCount;\n  const chooseDirectoryFeature=feature=>setSelected({...feature.properties,type:'land',description:'Mapped country or political territory following its real-world geographic boundary.'});
+  const selectedArea=landSelected?Number(selected.areaKm2||0):0;
+  const directory=useMemo(()=>features.filter(feature=>feature.properties.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>a.properties.name.localeCompare(b.properties.name)),[search]);
+  const countryPolygonCount=features.filter(feature=>feature.properties.isCountry).length;
+  const territoryPolygonCount=features.length-countryPolygonCount;
+  const chooseDirectoryFeature=feature=>setSelected({...feature.properties,type:'land',description:'Mapped country or political territory following its real-world geographic boundary.'});
 
   return <div className="earth-map-page">
     <div className="page-heading earth-page-heading">
@@ -186,6 +191,17 @@ export default function EarthGlobe(){
       </aside>
     </div>
 
-    <section className="earth-directory">\n      <div className="earth-directory-head">\n        <div><small>WORLD INDEX</small><h3>Countries & territories</h3><p>All mapped countries and political regions are included. Search to select a region directly.</p></div>\n        <label className="earth-directory-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a country or territory..." aria-label="Search countries and territories"/></label>\n      </div>\n      <div className="earth-directory-results">\n        {directory.slice(0,80).map(feature=><button type="button" key={feature.properties.id} className={landSelected&&selected.id===feature.properties.id?"active":""} onClick={()=>chooseDirectoryFeature(feature)}><span>{feature.properties.name}</span><small>{feature.properties.countryClass}</small></button>)}\n        {directory.length>80&&<div className="earth-directory-more">Showing 80 of {directory.length} matches. Refine your search to narrow the list.</div>}\n        {!directory.length&&<div className="earth-directory-more">No matching country or territory.</div>}\n      </div>\n    </section>\n    <div className="earth-source-note">Geographic geometry: Natural Earth 1:50m Admin-0 country and territory boundaries. All 241 mapped political units are included, including small island countries. Minor offshore fragments are simplified; the entire ocean surface is one selectable maritime tile.</div>
+    <section className="earth-directory">
+      <div className="earth-directory-head">
+        <div><small>WORLD INDEX</small><h3>Countries & territories</h3><p>All mapped countries and political regions are included. Search to select a region directly.</p></div>
+        <label className="earth-directory-search"><span>⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a country or territory..." aria-label="Search countries and territories"/></label>
+      </div>
+      <div className="earth-directory-results">
+        {directory.slice(0,80).map(feature=><button type="button" key={feature.properties.id} className={landSelected&&selected.id===feature.properties.id?"active":""} onClick={()=>chooseDirectoryFeature(feature)}><span>{feature.properties.name}</span><small>{feature.properties.countryClass}</small></button>)}
+        {directory.length>80&&<div className="earth-directory-more">Showing 80 of {directory.length} matches. Refine your search to narrow the list.</div>}
+        {!directory.length&&<div className="earth-directory-more">No matching country or territory.</div>}
+      </div>
+    </section>
+    <div className="earth-source-note">Geographic geometry: Natural Earth 1:50m Admin-0 country and territory boundaries. All 241 mapped political units are included, including small island countries. Minor offshore fragments are simplified; the entire ocean surface is one selectable maritime tile.</div>
   </div>;
 }
