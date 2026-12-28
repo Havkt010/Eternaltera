@@ -399,3 +399,6 @@
 @media(max-width:480px){.et-chooser-grid{grid-template-columns:1fr}.et-map-heading{align-items:flex-start}.et-map-count{padding-top:20px}.et-map-viewport{height:350px}.et-map-legend{gap:9px 13px;font-size:6px}}
 
 .et-chooser-error{max-width:700px;margin:0 auto 16px;padding:10px 14px;border:1px solid #92545c;background:#3b2028;color:#f1c0c3;font-size:10px;text-align:center}
+
+.et-region-labels text{font:5.4px 'DM Mono',monospace;letter-spacing:-.15px;fill:#3c3031;opacity:.92;paint-order:stroke;stroke:#fff;stroke-width:.65px;stroke-linejoin:round}
+.et-capital{pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
