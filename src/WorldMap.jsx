@@ -28,7 +28,7 @@ const polygonPath=poly=>'M '+poly.map(p=>p.join(',')).join(' L ')+' Z';
 const landPath=continents.map(polygonPath).join(' ');
 const pointInPoly=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;}return inside;};
 const onLand=(x,y)=>continents.some(p=>pointInPoly(x,y,p));
-const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<358&&tries<300000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20);if(onLand(x,y))pts.push({x,y});}return pts;};
+const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<182&&tries<300000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20);if(onLand(x,y))pts.push({x,y});}return pts;};
 const clipHalfPlane=(poly,nx,ny,c)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=nx*a.x+ny*a.y-c,db=nx*b.x+ny*b.y-c,ina=da<=1e-7,inb=db<=1e-7;if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}}return out;};
 const sites=sampleSites();
 const names=(()=>{const r=seeded(90125),used=new Set();return sites.map((p,i)=>{let n;do{const a=first[Math.floor(r()*first.length)],b=second[Math.floor(r()*second.length)];n=a+b[0].toUpperCase()+b.slice(1)+'-'+String(i+1).padStart(3,'0');}while(used.has(n));used.add(n);return n;});})();
@@ -38,7 +38,7 @@ pactSeeds.forEach((p,pi)=>{const near=allRegions.filter(r=>!claimed.has(r.id)).s
 export const PACTS=pactSeeds.map(p=>({...p,regions:pactRegions.get(p.id)}));
 const pactByRegion=new Map(PACTS.flatMap(p=>p.regions.map(r=>[r.id,p])));
 const regionById=new Map(allRegions.map(r=>[r.id,r]));
-function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 358 uniquely named territories and five pacts">
+function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="World map with 182 uniquely named territories and five pacts">
  <image href="https://i.postimg.cc/HstrJcX9/Eternaltera.jpg" x="0" y="0" width={W} height={H} preserveAspectRatio="none" draggable="false" />
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
@@ -54,7 +54,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  function selectRegion(region,pact){setSelected(region);setActivePact(pact);}
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false);}}
  return <div className="et-map-page">
- <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>358 uniquely named territories · five geopolitical pacts · continuous world.</p></div><div className="et-map-count"><b>358</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
+ <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>182 uniquely named territories · five geopolitical pacts · continuous world.</p></div><div className="et-map-count"><b>182</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
  <div className="et-map-frame"><div className="et-map-toolbar"><span>REFERENCE-TRACED CONTINENTAL ATLAS</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=1}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(1)}>RESET</button><span>MAX 1000×</span></div></div>
  <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
  <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}>{['a','b','c'].map(copy=><div className="et-map-zoom-copy" key={copy} style={{width:W*zoom,height:H*zoom}}><MapCopy copyId={'atlas-'+copy} onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div>)}</div></div>
