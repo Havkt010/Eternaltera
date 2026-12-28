@@ -108,23 +108,76 @@
 @media(max-width:520px){.globe-controls{max-width:calc(100% - 14px);gap:3px}.globe-controls button[aria-label^="Rotate"]{width:25px;height:25px}.globe-rotate-controls{gap:2px;padding-right:4px;margin-right:1px}.globe-controls span{min-width:35px;font-size:7px}}
 
 
-/* Temporary live territory editor */
-.territory-map-head{gap:14px;flex-wrap:wrap}
-.territory-map-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.territory-map-actions>span{font:7px 'DM Mono';color:#71899b;letter-spacing:.7px;margin-right:4px}
-.territory-map-actions button,.territory-edit-controls>button{min-height:29px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 9px;border:1px solid #3a5667;background:#142736;color:#c8d9de;font:7px 'DM Mono';letter-spacing:.6px;cursor:pointer}
-.territory-map-actions button:hover:not(:disabled),.territory-edit-controls>button:hover:not(:disabled){background:#244253;border-color:#7397a2;color:#fff}
-.territory-map-actions .territory-edit-toggle.active{background:#b5d1c7;border-color:#c8e2d7;color:#0b1a20}
-.territory-map-actions button:disabled,.territory-edit-controls>button:disabled{opacity:.35;cursor:not-allowed}
-.territory-map-actions .territory-reset-all{border-color:#594b43;color:#c7a99a}
-.territory-cell.territory-edited{stroke:#e4c58e;stroke-width:1.8;stroke-dasharray:3 2}
-.territory-cell.territory-edited.territory-selected{stroke:#fff0bd;stroke-width:3;stroke-dasharray:4 2}
-.territory-edit-controls{display:flex;flex-direction:column;gap:10px;margin-top:15px;padding:12px;border:1px solid #53685f;background:linear-gradient(145deg,#152b30,#10202b)}
-.territory-edit-status{display:flex;align-items:center;gap:7px;color:#c6dfd1;font:7px 'DM Mono';letter-spacing:.8px;padding-bottom:9px;border-bottom:1px solid #344b4a}
-.territory-edit-controls label{display:flex;flex-direction:column;gap:6px;color:#91a9b2;font:7px 'DM Mono';letter-spacing:.8px}
-.territory-edit-controls select{width:100%;min-height:34px;padding:7px 9px;background:#0b1924;border:1px solid #3b5968;color:#e0ebea;font:9px Manrope;outline:none}
-.territory-edit-controls select:focus{border-color:#a1c7ba;box-shadow:0 0 0 2px #9cc5b322}
-.territory-edit-controls>button{width:100%;margin-top:2px}
-.territory-editor-hint{margin-top:14px;padding:11px;border:1px dashed #354c5a;color:#8299a9;font-size:8px;line-height:1.6}
-@media(max-width:800px){.territory-map-head{align-items:flex-start}.territory-map-actions{justify-content:flex-start;width:100%}.territory-map-actions>span{width:100%;margin-bottom:2px}}
-@media(max-width:520px){.territory-map-actions{gap:5px}.territory-map-actions button{min-height:30px;padding:0 7px;font-size:6px}.territory-edit-controls{padding:10px}}
+
+
+/* Realistic spherical surface with balanced editable-free territory cells */
+.territory-globe-stage{
+  min-height:570px;
+  background:radial-gradient(ellipse at 50% 42%,#1e4658 0%,#102d3d 57%,#081724 100%);
+}
+.territory-globe-viewport{
+  width:100%;
+  height:520px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  position:relative;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  overscroll-behavior:contain;
+}
+.territory-globe-viewport:active{cursor:grabbing}
+.territory-globe{
+  display:block;
+  flex:0 0 auto;
+  width:min(100%,620px);
+  height:auto;
+  max-height:570px;
+  overflow:visible;
+  filter:drop-shadow(0 22px 34px #0009);
+  will-change:transform;
+}
+.territory-globe .territory-cell{
+  stroke:rgba(194,221,210,.43);
+  stroke-width:.78;
+  stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;
+  cursor:pointer;
+  transition:opacity .15s,stroke .15s,filter .15s;
+}
+.territory-globe .territory-cell:hover{
+  stroke:rgba(240,250,235,.96);
+  stroke-width:1.8;
+  filter:brightness(1.22) saturate(1.12);
+}
+.territory-globe .territory-cell.territory-selected{
+  stroke:#fff0c9;
+  stroke-width:2.5;
+  filter:brightness(1.22) saturate(1.1);
+}
+.territory-globe .territory-cell.territory-muted{opacity:.13}
+.globe-caption{
+  width:min(100%,620px);
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 5px 0;
+  border-top:1px solid #345566;
+  color:#9bb9bf;
+  font:7px 'DM Mono';
+  letter-spacing:.8px;
+}
+.territory-map-head>span{font:7px 'DM Mono';color:#829eaa;letter-spacing:.7px}
+@media(max-width:800px){
+  .territory-globe-stage{min-height:420px}
+  .territory-globe-viewport{height:390px}
+}
+@media(max-width:520px){
+  .territory-globe-stage{min-height:390px;padding:6px 3px 12px}
+  .territory-globe-viewport{height:350px}
+  .territory-globe{width:100%}
+  .globe-caption{font-size:6px;padding:8px 6px 0}
+}
