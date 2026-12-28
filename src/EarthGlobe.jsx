@@ -25,13 +25,14 @@ const baseFeatures=atlas.features.map((feature,index)=>{
 const archipelagoSeeds=[[-148,18],[-126,-12],[-103,34],[-78,-28],[-42,8],[-18,-39],[16,24],[39,-16],[68,42],[91,-31],[119,12],[143,-22],[165,37],[-171,-43],[-151,-55],[-94,-52],[-8,57],[57,-55],[108,58],[178,-8]];
 const islandRing=(cx,cy,rx,ry,seed)=>{
   const points=[];
-  for(let i=0;i<14;i++){
+  for(let i=0;i<13;i++){
     const angle=(Math.PI*2*i)/13;
     const wobble=0.68+(((i*7+seed*3)%11)/20);
     const x=cx+Math.cos(angle)*rx*wobble;
     const y=Math.max(-82,Math.min(82,cy+Math.sin(angle)*ry*wobble));
     points.push([((x+540)%360)-180,y]);
   }
+  points.push(points[0]);
   return [points];
 };
 const archipelagoFeatures=archipelagoSeeds.flatMap(([cx,cy],group)=>Array.from({length:7},(_,island)=>{
