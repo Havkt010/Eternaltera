@@ -44,7 +44,7 @@ const buildCells=(p,pi)=>{
  });
 };
 const pactCells=PACTS.map((p,i)=>({p,cells:buildCells(p,i),coast:landPath(p.x+CELL_W*2,p.y+CELL_H*1.5,100+i*31)}));
-function MapCopy({onSelect,selectedId,copyId}){return <svg className="et-world-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Continuous world map with five pacts and sixty named territories">
+function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Continuous world map with five pacts and sixty named territories">
  <rect width={W} height={H} fill="#030405"/>
  {pactCells.map(({p,cells,coast})=>{const clipId=copyId+'-'+p.id+'-coast';return <g key={p.id}>
   <defs><clipPath id={clipId}><path d={coast}/></clipPath></defs>
@@ -57,9 +57,15 @@ function MapCopy({onSelect,selectedId,copyId}){return <svg className="et-world-s
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
  const [selectionError,setSelectionError]=useState('');
+ const [zoom,setZoom]=useState(1);
+ const previousZoom=useRef(1);
+ useEffect(()=>{const el=viewport.current;if(!el){previousZoom.current=zoom;return;}const center=el.clientWidth/2;const ratio=zoom/previousZoom.current;el.scrollLeft=(el.scrollLeft+center)*ratio-center;previousZoom.current=zoom;},[zoom]);
  useEffect(()=>{const el=viewport.current;if(!el)return;el.scrollLeft=W;},[]);
- const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<W*.45)el.scrollLeft+=W;if(el.scrollLeft>W*1.55)el.scrollLeft-=W;};
- const onWheel=e=>{if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault()}};
+ const worldWidth=W*zoom;
+ const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<worldWidth*.45)el.scrollLeft+=worldWidth;if(el.scrollLeft>worldWidth*1.55)el.scrollLeft-=worldWidth;};
+ const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(1,Math.min(1000,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault()}};
+ const zoomBy=factor=>setZoom(z=>Math.max(1,Math.min(1000,z*factor)));
+ const resetZoom=()=>setZoom(1);
  const start=useRef(null);
  const pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;start.current={x:e.clientX,left:viewport.current.scrollLeft,id:e.pointerId};};
  const pointerMove=e=>{if(!start.current)return;const dx=e.clientX-start.current.x;viewport.current.scrollLeft=start.current.left-dx;};
@@ -69,9 +75,9 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  return <div className="et-map-page">
   <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>Sixty named territories · five geopolitical pacts · one continuous world.</p></div><div className="et-map-count"><b>60</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame">
-   <div className="et-map-toolbar"><span>PLANETARY ATLAS / EQUIRECTANGULAR WORLD</span><span>DRAG OR SWIPE HORIZONTALLY TO EXPLORE</span></div>
+   <div className="et-map-toolbar"><span>PLANETARY ATLAS / CONTINUOUS WORLD MAP</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(1/2)} disabled={zoom<=1} aria-label="Zoom out">−</button><strong>{zoom>=100?zoom.toFixed(0):zoom>=10?zoom.toFixed(1):zoom.toFixed(2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000} aria-label="Zoom in">+</button><button type="button" onClick={resetZoom}>RESET</button><span>MAX 1000×</span></div></div>
    <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
-    <div className="et-map-track"><MapCopy copyId="copy-a" onSelect={selectRegion} selectedId={selected?.id}/><MapCopy copyId="copy-b" onSelect={selectRegion} selectedId={selected?.id}/><MapCopy copyId="copy-c" onSelect={selectRegion} selectedId={selected?.id}/></div>
+    <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-a" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-b" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div><div className="et-map-zoom-copy" style={{width:W*zoom,height:H*zoom}}><MapCopy copyId="copy-c" onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div></div>
    </div>
    <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> TERRITORIAL BORDER</span><span><i className="et-legend-sea"/> OPEN OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div>
   </div>
