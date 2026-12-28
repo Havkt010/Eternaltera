@@ -151,15 +151,15 @@ export default function EarthGlobe(){
           <svg className="earth-globe-svg" viewBox="0 0 880 640" role="img" aria-label="Rotatable fictional-world globe with curved political borders and one continuous ocean tile">
             <defs>
               <radialGradient id="earth-ocean-gradient" cx="32%" cy="25%" r="82%">
-                <stop offset="0%" stopColor="#397b90"/>
-                <stop offset="42%" stopColor="#15516a"/>
-                <stop offset="78%" stopColor="#092f48"/>
-                <stop offset="100%" stopColor="#061827"/>
+                <stop offset="0%" stopColor="#55a9f0"/>
+                <stop offset="42%" stopColor="#176db8"/>
+                <stop offset="78%" stopColor="#0b427d"/>
+                <stop offset="100%" stopColor="#061f43"/>
               </radialGradient>
               <radialGradient id="earth-atmosphere" cx="50%" cy="50%" r="50%">
-                <stop offset="91%" stopColor="#7cc5d8" stopOpacity="0"/>
+                <stop offset="91%" stopColor="#78c4ff" stopOpacity="0"/>
                 <stop offset="97%" stopColor="#7cc5d8" stopOpacity=".08"/>
-                <stop offset="100%" stopColor="#9bddec" stopOpacity=".44"/>
+                <stop offset="100%" stopColor="#a8ddff" stopOpacity=".44"/>
               </radialGradient>
               <radialGradient id="earth-shade" cx="30%" cy="26%" r="78%">
                 <stop offset="56%" stopColor="#010914" stopOpacity="0"/>
@@ -171,7 +171,7 @@ export default function EarthGlobe(){
               </filter>
             </defs>
             <ellipse cx="440" cy="601" rx="208" ry="16" fill="#000811" opacity=".42" filter="url(#earth-shadow)"/>
-            <path d={spherePath} className="earth-ocean-sphere" fill="url(#earth-ocean-gradient)" stroke="#6fa8b9" strokeWidth="1.1" onClick={selectOcean}/>
+            <path d={spherePath} className="earth-ocean-sphere" fill="url(#earth-ocean-gradient)" stroke="#78bfff" strokeWidth="1.1" onClick={selectOcean}/>
             <path d={graticulePath} className="earth-graticule" fill="none" stroke="#a9d5d7" strokeOpacity=".17" strokeWidth=".65" pointerEvents="none"/>
             <g className="earth-country-layer">
               {countryPaths.map(({feature,d})=>{
@@ -195,8 +195,8 @@ export default function EarthGlobe(){
               })}
             </g>
             <path d={spherePath} fill="url(#earth-shade)" pointerEvents="none"/>
-            <path d={spherePath} fill="url(#earth-atmosphere)" stroke="#9bd7e5" strokeOpacity=".55" strokeWidth="2.2" pointerEvents="none"/>
-            <path d={spherePath} fill="none" stroke="#8ac9d8" strokeOpacity=".25" strokeWidth="5" pointerEvents="none"/>
+            <path d={spherePath} fill="url(#earth-atmosphere)" stroke="#9bd7ff" strokeOpacity=".55" strokeWidth="2.2" pointerEvents="none"/>
+            <path d={spherePath} fill="none" stroke="#83c9ff" strokeOpacity=".25" strokeWidth="5" pointerEvents="none"/>
           </svg>
           <div className="earth-map-controls">
             <button type="button" aria-label="Zoom out" onPointerDown={e=>e.stopPropagation()} onClick={()=>setZoom(value=>Math.max(.78,value-.12))}>−</button>
