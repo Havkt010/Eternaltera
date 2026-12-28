@@ -44,18 +44,19 @@ const buildCells=(p,pi)=>{
  });
 };
 const pactCells=PACTS.map((p,i)=>({p,cells:buildCells(p,i),coast:landPath(p.x+CELL_W*2,p.y+CELL_H*1.5,100+i*31)}));
-function MapCopy({onSelect,selectedId}){return <svg className="et-world-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Continuous world map with five pacts and sixty named territories">
+function MapCopy({onSelect,selectedId,copyId}){return <svg className="et-world-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Continuous world map with five pacts and sixty named territories">
  <rect width={W} height={H} fill="#030405"/>
- {pactCells.map(({p,cells,coast})=><g key={p.id}>
+ {pactCells.map(({p,cells,coast})=>{const clipId=copyId+'-'+p.id+'-coast';return <g key={p.id}>
+  <defs><clipPath id={clipId}><path d={coast}/></clipPath></defs>
   <path d={coast} fill="#fff"/>
-  {cells.map(c=><path key={c.id} d={c.path} fill="#fff" stroke="#c94e60" strokeWidth="1.45" strokeLinejoin="round" className={selectedId===c.id?'et-region selected':'et-region'} onClick={()=>onSelect(c,p)}><title>{c.name} · {p.name}</title></path>)}
+  <g clipPath={`url(#${clipId})`}>{cells.map(c=><path key={c.id} d={c.path} fill="#fff" stroke="#c94e60" strokeWidth="1.45" strokeLinejoin="round" className={selectedId===c.id?'et-region selected':'et-region'} onClick={()=>onSelect(c,p)}><title>{c.name} · {p.name}</title></path>)}</g>
   {cells.filter(c=>c.id===p.capitalId).map(c=><g key={'cap-'+c.id} className="et-capital" transform={`translate(${p.x+(c.x+0.5)*CELL_W},${p.y+(c.y+0.5)*CELL_H})`}><circle r="10"/><path d="M-5 3V-3L0-7L5-3V3Z"/></g>)}
   <text x={p.x+CELL_W*2} y={p.y-16} className="et-pact-label">{p.name.toUpperCase()}</text>
- </g>)}
+ </g>})}
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
- const active=PACTsSafe(activePact);
+ const [selectionError,setSelectionError]=useState('');
  useEffect(()=>{const el=viewport.current;if(!el)return;el.scrollLeft=W;},[]);
  const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<W*.45)el.scrollLeft+=W;if(el.scrollLeft>W*1.55)el.scrollLeft-=W;};
  const onWheel=e=>{if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault()}};
@@ -64,13 +65,13 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const pointerMove=e=>{if(!start.current)return;const dx=e.clientX-start.current.x;viewport.current.scrollLeft=start.current.left-dx;};
  const pointerUp=()=>{start.current=null};
  function selectRegion(region,pact){setSelected(region);setActivePact(pact)}
- async function choose(p){setChoosing(true);try{await onChoosePact(p.id);setActivePact(p); }finally{setChoosing(false)}}
+ async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false)}}
  return <div className="et-map-page">
   <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>Sixty named territories · five geopolitical pacts · one continuous world.</p></div><div className="et-map-count"><b>60</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame">
    <div className="et-map-toolbar"><span>PLANETARY ATLAS / EQUIRECTANGULAR WORLD</span><span>DRAG OR SWIPE HORIZONTALLY TO EXPLORE</span></div>
    <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
-    <div className="et-map-track"><MapCopy onSelect={selectRegion} selectedId={selected?.id}/><MapCopy onSelect={selectRegion} selectedId={selected?.id}/><MapCopy onSelect={selectRegion} selectedId={selected?.id}/></div>
+    <div className="et-map-track"><MapCopy copyId="copy-a" onSelect={selectRegion} selectedId={selected?.id}/><MapCopy copyId="copy-b" onSelect={selectRegion} selectedId={selected?.id}/><MapCopy copyId="copy-c" onSelect={selectRegion} selectedId={selected?.id}/></div>
    </div>
    <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> TERRITORIAL BORDER</span><span><i className="et-legend-sea"/> OPEN OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div>
   </div>
@@ -78,7 +79,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
    <div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 TERRITORIES EACH</small></div>{PACTsSafe().map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker"/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>12</strong></button>)}</div>
    <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{activePact?.name||'Independent territory'} · {selected.id===activePact?.capitalId?'Pact capital':'Member territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a territory on the map to inspect its name and pact.</div>}{activePact&&<div className="et-capital-info"><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>
-  {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve neighboring territories. Your choice is permanent.</p></div><div className="et-chooser-grid">{PACTsSafe().map(p=><article key={p.id} className="et-chooser-card"><div className="et-chooser-card-top"><Crown size={18}/><span>12 TERRITORIES</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.name}</span>)}</div><button disabled={choosing} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'} <ChevronRight size={14}/></button></article>)}</div></div>}
+  {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve neighboring territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{PACTsSafe().map(p=><article key={p.id} className="et-chooser-card"><div className="et-chooser-card-top"><Crown size={18}/><span>12 TERRITORIES</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.name}</span>)}</div><button disabled={choosing} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'} <ChevronRight size={14}/></button></article>)}</div></div>}
  </div>
 }
 function PACTsSafe(){return PACTS;}
