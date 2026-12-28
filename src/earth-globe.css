@@ -47,3 +47,58 @@
   .earth-map-page .earth-flat-stage{padding:6px;min-height:0}
   .earth-map-page .earth-flat-svg{min-width:720px;width:100%}
 }
+
+
+/* Fractal orthographic globe inspired by the uploaded monochrome boundary map */
+.earth-map-page .earth-fractal-stage{
+  min-height:560px;
+  display:grid;
+  place-items:center;
+  padding:12px 12px 42px;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#242424 0%,#111 58%,#050505 100%);
+  touch-action:none;
+  cursor:grab;
+}
+.earth-map-page .earth-fractal-stage:active{cursor:grabbing}
+.earth-map-page .earth-fractal-stage:before{
+  background-image:radial-gradient(#ffffff08 1px,transparent 1px);
+  background-size:18px 18px;
+  mask-image:radial-gradient(ellipse at center,#000 20%,transparent 85%);
+}
+.earth-map-page .earth-fractal-svg{
+  width:min(100%,540px);
+  max-width:540px;
+  max-height:540px;
+  height:auto;
+  overflow:visible;
+  filter:drop-shadow(0 18px 34px #000b);
+}
+.earth-map-page .earth-fractal-svg .earth-country{
+  fill:#fafafa;
+  stroke:#777;
+  stroke-width:.68;
+  stroke-linejoin:round;
+  transition:fill .12s ease,stroke .12s ease;
+}
+.earth-map-page .earth-fractal-svg .earth-country:hover{
+  fill:#dedede;
+  stroke:#111;
+  stroke-width:1.2;
+}
+.earth-map-page .earth-fractal-svg .earth-country:focus-visible{
+  stroke:#111;
+  stroke-width:2;
+}
+.earth-map-page .earth-fractal-stage .earth-map-controls{bottom:13px}
+.earth-map-page .earth-fractal-stage .earth-stage-caption{bottom:17px;left:auto;right:18px;justify-content:flex-end}
+.earth-map-page .earth-fractal-stage .earth-stage-caption span:first-child{display:none}
+.earth-map-page .earth-legend-land{background:#fafafa}
+.earth-map-page .earth-legend-water{background:#050505}
+.earth-map-page .earth-legend-border{border-color:#777!important}
+@media(max-width:620px){
+  .earth-map-page .earth-fractal-stage{min-height:390px;padding:8px 8px 46px}
+  .earth-map-page .earth-fractal-svg{width:min(100%,380px);max-width:380px}
+  .earth-map-page .earth-fractal-stage .earth-map-controls{left:10px;bottom:10px}
+  .earth-map-page .earth-fractal-stage .earth-stage-caption{right:10px;bottom:14px;font-size:7px}
+}
