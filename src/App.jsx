@@ -73,7 +73,7 @@ const sampleTectonics=(px,py,pz,x,y,lat,lon,sampleId)=>{
     const score=px*plate.seed.x+py*plate.seed.y+pz*plate.seed.z;
     if(score>adjacentScore){adjacentScore=score;adjacentContinent=plate.continent}
   }
-  const smallLandmassDistance=Math.acos(clampValue(plateDot({x:px,y:py,z:pz},a.seed),-1,1));
+  const smallLandmassDistance=Math.acos(Math.max(-1,Math.min(1,plateDot({x:px,y:py,z:pz},a.seed))));
   const landScore=isContinental
     ?(a.landmassScale==='minor'?2.2-smallLandmassDistance*10:2)+tectonicRelief/18000+climateNoise*.04-gap*.025
     :-1+ridgeRelief/9000;
