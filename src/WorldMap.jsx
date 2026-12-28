@@ -55,7 +55,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<worldWidth*.45)el.scrollLeft+=worldWidth;if(el.scrollLeft>worldWidth*1.55)el.scrollLeft-=worldWidth;};
  const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(1,Math.min(1000,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault();}};
  const zoomBy=f=>setZoom(z=>Math.max(1,Math.min(1000,z*f)));
- const start=useRef(null),pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;start.current={x:e.clientX,left:viewport.current.scrollLeft};},pointerMove=e=>{if(start.current)viewport.current.scrollLeft=start.current.left-(e.clientX-start.current.x);},pointerUp=()=>{start.current=null;};
+ const start=useRef(null),pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.pointerType!=='mouse')return;start.current={x:e.clientX,left:viewport.current.scrollLeft};},pointerMove=e=>{if(start.current)viewport.current.scrollLeft=start.current.left-(e.clientX-start.current.x);},pointerUp=()=>{start.current=null;};
  function selectRegion(region,pact){setSelected(region);setActivePact(pact);}
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false);}}
  return <div className="et-map-page">
