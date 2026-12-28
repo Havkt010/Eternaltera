@@ -56,8 +56,9 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pact_id VARCHAR(40)');
 }
-const cleanUser = (u) => ({ id: u.id, name: u.name, email: u.email, createdAt: u.created_at });
+const cleanUser = (u) => ({ id: u.id, name: u.name, email: u.email, createdAt: u.created_at, pactId: u.pact_id || null });
 const requireAuth = (req, res, next) => req.session.userId ? next() : res.status(401).json({ error: 'Please sign in to continue.' });
 
 app.get('/healthz', async (_req, res) => {
@@ -73,7 +74,7 @@ app.post('/api/auth/register', rateLimit, async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
     if (password.length < 10 || password.length > 72) return res.status(400).json({ error: 'Password must be 10–72 characters.' });
     const hash = await bcrypt.hash(password, 12);
-    const result = await pool.query('INSERT INTO users (name,email,password_hash) VALUES ($1,$2,$3) RETURNING id,name,email,created_at', [name,email,hash]);
+    const result = await pool.query('INSERT INTO users (name,email,password_hash) VALUES ($1,$2,$3) RETURNING id,name,email,created_at,pact_id', [name,email,hash]);
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.userId = result.rows[0].id;
     res.status(201).json({ user: cleanUser(result.rows[0]) });
@@ -87,7 +88,7 @@ app.post('/api/auth/login', rateLimit, async (req, res) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
-    const result = await pool.query('SELECT id,name,email,password_hash,created_at FROM users WHERE email=$1', [email]);
+    const result = await pool.query('SELECT id,name,email,password_hash,created_at,pact_id FROM users WHERE email=$1', [email]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'Email or password is incorrect.' });
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
@@ -99,10 +100,32 @@ app.post('/api/auth/login', rateLimit, async (req, res) => {
   }
 });
 app.get('/api/auth/me', requireAuth, async (req, res) => {
-  const result = await pool.query('SELECT id,name,email,created_at FROM users WHERE id=$1', [req.session.userId]);
+  const result = await pool.query('SELECT id,name,email,created_at,pact_id FROM users WHERE id=$1', [req.session.userId]);
   if (!result.rows[0]) { req.session.destroy(() => {}); return res.status(401).json({ error: 'Session expired.' }); }
   res.json({ user: cleanUser(result.rows[0]) });
 });
+
+const VALID_PACTS = new Set(['pact-aurora','pact-verdant','pact-solstice','pact-tide','pact-ember']);
+app.post('/api/world/choose-pact', requireAuth, async (req, res) => {
+  const pactId = String(req.body.pactId || '');
+  if (!VALID_PACTS.has(pactId)) return res.status(400).json({ error: 'Choose a valid pact.' });
+  try {
+    const result = await pool.query(
+      'UPDATE users SET pact_id=$1 WHERE id=$2 AND pact_id IS NULL RETURNING id,name,email,created_at,pact_id',
+      [pactId, req.session.userId]
+    );
+    if (!result.rows[0]) {
+      const current = await pool.query('SELECT id,name,email,created_at,pact_id FROM users WHERE id=$1', [req.session.userId]);
+      if (!current.rows[0]) return res.status(404).json({ error: 'Player account not found.' });
+      return res.status(409).json({ error: 'Your pact has already been chosen.', user: cleanUser(current.rows[0]) });
+    }
+    res.json({ user: cleanUser(result.rows[0]) });
+  } catch (err) {
+    console.error('Pact selection failed:', err.message);
+    res.status(500).json({ error: 'Unable to save your pact selection.' });
+  }
+});
+
 app.post('/api/auth/logout', requireAuth, (req, res) => req.session.destroy(err => {
   if (err) return res.status(500).json({ error: 'Unable to sign out.' });
   res.clearCookie('eternaltera.sid', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
