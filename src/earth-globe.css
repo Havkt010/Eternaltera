@@ -6,3 +6,44 @@
 .earth-map-page .earth-inspector{background:linear-gradient(145deg,#182d40,#122638);border-color:#456075}
 .earth-directory{border:1px solid #344d60;background:linear-gradient(145deg,#152a3d,#102133);padding:18px}.earth-directory-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:14px}.earth-directory-head>div{min-width:0}.earth-directory-head small{font:8px 'DM Mono',monospace;letter-spacing:1.2px;color:#9cb7bd}.earth-directory-head h3{font-size:16px;color:#e2ece5;margin:6px 0}.earth-directory-head p{font-size:10px;color:#8da4b3;margin:0;line-height:1.6}.earth-directory-search{height:38px;min-width:min(320px,45%);display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid #476276;background:#0d1c2b;color:#a7c4c6}.earth-directory-search span{font-size:20px}.earth-directory-search input{width:100%;min-width:0;background:transparent;border:0;outline:0;color:#e4eee8;font-size:10px}.earth-directory-search input::placeholder{color:#71889a}.earth-directory-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:300px;overflow:auto;padding-right:4px}.earth-directory-results button{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px;border:1px solid #2b4255;background:#102437;text-align:left;color:#d7e2dc}.earth-directory-results button:hover,.earth-directory-results button.active{border-color:#9ab6a5;background:#243e4a}.earth-directory-results button span{font-size:10px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.earth-directory-results button small{font:7px 'DM Mono',monospace;color:#849baa;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.earth-directory-more{grid-column:1/-1;padding:12px;color:#8ba2b0;font-size:9px}
 @media(max-width:930px){.earth-directory-results{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.earth-directory{padding:13px}.earth-directory-head{align-items:stretch;flex-direction:column}.earth-directory-search{min-width:0;width:100%}.earth-directory-results{grid-template-columns:repeat(2,minmax(0,1fr));max-height:260px}.earth-directory-results button{padding:8px}}
+
+
+/* Flat randomized world atlas */
+.earth-map-page .earth-flat-stage{
+  min-height:0;
+  display:block;
+  padding:12px;
+  background:#082849;
+  overflow:auto;
+  touch-action:pan-x pan-y;
+}
+.earth-map-page .earth-flat-stage:before{
+  background-image:linear-gradient(#b7dfff0b 1px,transparent 1px),linear-gradient(90deg,#b7dfff0b 1px,transparent 1px);
+  background-size:36px 36px;
+  mask-image:none;
+}
+.earth-map-page .earth-flat-svg{
+  display:block;
+  width:100%;
+  max-width:none;
+  max-height:none;
+  height:auto;
+  filter:none;
+  border:1px solid #4d8ab2;
+  background:#0c4b82;
+}
+.earth-map-page .earth-flat-svg .earth-country{
+  stroke:#e9e8cb;
+  stroke-width:.65;
+}
+.earth-map-page .earth-flat-svg .earth-country:hover{
+  fill:#f0e5bb;
+  stroke:#fff9e6;
+  stroke-width:1.3;
+}
+.earth-map-page .earth-map-controls{bottom:44px}
+.earth-map-page .earth-legend-water{background:#176db8}
+@media(max-width:620px){
+  .earth-map-page .earth-flat-stage{padding:6px;min-height:0}
+  .earth-map-page .earth-flat-svg{min-width:720px;width:100%}
+}
