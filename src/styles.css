@@ -402,3 +402,15 @@
 
 .et-region-labels text{font:5.4px 'DM Mono',monospace;letter-spacing:-.15px;fill:#3c3031;opacity:.92;paint-order:stroke;stroke:#fff;stroke-width:.65px;stroke-linejoin:round}
 .et-capital{pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
+
+/* High-magnification controls for the continuous atlas */
+.et-map-toolbar{align-items:center;min-height:48px}
+.et-map-zoom{display:flex;align-items:center;gap:6px}
+.et-map-zoom button{min-width:27px;height:25px;padding:0 7px;border:1px solid #53616a;background:#18232b;color:#f1f3f2;font:10px 'DM Mono';}
+.et-map-zoom button:disabled{opacity:.35;cursor:not-allowed}
+.et-map-zoom strong{min-width:48px;text-align:center;color:#fff;font:9px 'DM Mono';font-variant-numeric:tabular-nums}
+.et-map-zoom span{color:#9aabb4;font:7px 'DM Mono';letter-spacing:.7px}
+.et-map-track{align-items:flex-start}
+.et-map-zoom-copy{flex:0 0 auto;overflow:hidden}
+.et-world-svg{max-width:none;max-height:none}
+@media(max-width:600px){.et-map-toolbar{align-items:flex-start;flex-direction:column}.et-map-zoom{width:100%;justify-content:flex-end}.et-map-zoom span{margin-left:auto}}
