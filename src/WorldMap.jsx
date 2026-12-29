@@ -61,8 +61,8 @@ const continents=[
 const polygonPath=poly=>'M '+poly.map(p=>p.join(',')).join(' L ')+' Z';
 const landPath=continents.map(polygonPath).join(' ');
 const pointInPoly=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;}return inside;};
-const onLand=(x,y)=>continents.some(p=>pointInPoly(x,y,p));
-const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<182&&tries<300000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20);if(onLand(x,y))pts.push({x,y});}return pts;};
+const continentAt=(x,y)=>continents.findIndex(poly=>pointInPoly(x,y,poly));
+const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<182&&tries<500000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20),landIndex=continentAt(x,y);if(landIndex>=0)pts.push({x,y,landIndex});}return pts;};
 const clipHalfPlane=(poly,nx,ny,c)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=nx*a.x+ny*a.y-c,db=nx*b.x+ny*b.y-c,ina=da<=1e-7,inb=db<=1e-7;if(ina)out.push(a);if(ina!==inb){const t=da/(da-db);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}}return out;};
 const sites=sampleSites();
 const names=(()=>{const r=seeded(90125),used=new Set();return sites.map((p,i)=>{let n;do{const a=first[Math.floor(r()*first.length)],b=second[Math.floor(r()*second.length)];n=a+b[0].toUpperCase()+b.slice(1)+'-'+String(i+1).padStart(3,'0');}while(used.has(n));used.add(n);return n;});})();
@@ -110,7 +110,7 @@ const allRegions=sites.map((site,i)=>{
   const q=sites[j],nx=q.x-site.x,ny=q.y-site.y,c=(q.x*q.x+q.y*q.y-site.x*site.x-site.y*site.y)/2;
   poly=clipHalfPlane(poly,nx,ny,c);
  }
- return{id:'territory-'+String(i+1).padStart(3,'0'),name:names[i],x:site.x,y:site.y,path:poly.length>2?fractalPolygonPath(poly):'',index:i};
+ return{id:'territory-'+String(i+1).padStart(3,'0'),name:names[i],x:site.x,y:site.y,landIndex:site.landIndex,path:poly.length>2?fractalPolygonPath(poly):'',index:i};
 });
 const pactRegions=new Map();const claimed=new Set();
 pactSeeds.forEach((p,pi)=>{const near=allRegions.filter(r=>!claimed.has(r.id)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)).slice(0,12);near.forEach(r=>claimed.add(r.id));const r=seeded(91827+pi*997),capital=near[Math.floor(r()*near.length)];pactRegions.set(p.id,near.map((v,i)=>({...v,pactId:p.id,pactName:p.name,index:i})));p.capitalId=capital.id;p.capitalName=capital.name;});
@@ -120,6 +120,7 @@ const regionById=new Map(allRegions.map(r=>[r.id,r]));
 function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-world-svg" style={{width:W*zoom,height:H*zoom,minWidth:W*zoom,minHeight:H*zoom}} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Interactive world map with 182 named territories">
  <defs>
   <clipPath id={`land-clip-${copyId}`}><path d={landPath}/></clipPath>
+  {continents.map((poly,index)=><clipPath key={index} id={`coast-clip-${copyId}-${index}`}><path d={polygonPath(poly)}/></clipPath>)}
   <linearGradient id={`land-tone-${copyId}`} x1="0" y1="0" x2="1" y2="1">
    <stop offset="0%" stopColor="#e5e5d9"/><stop offset="55%" stopColor="#cbd4cc"/><stop offset="100%" stopColor="#aebdb9"/>
   </linearGradient>
@@ -131,10 +132,11 @@ function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-
  <rect x="0" y="0" width={W} height={H} fill={`url(#sea-grid-${copyId})`}/>
  <path d={landPath} fill={`url(#land-tone-${copyId})`} stroke="#9aaca9" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"/>
  <g clipPath={`url(#land-clip-${copyId})`}>
-  {allRegions.map(region=><path key={region.id} d={region.path} className={`et-region ${selectedId===region.id?'selected':''}`} fill="rgba(255,255,255,.015)" stroke="#c94e60" strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" role="button" tabIndex="0" aria-label={region.name} onClick={()=>onSelect(region,pactByRegion.get(region.id)||null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(region,pactByRegion.get(region.id)||null)}}}/>)}
+  {allRegions.map(region=><path key={region.id} d={region.path} clipPath={`url(#coast-clip-${copyId}-${region.landIndex})`} className={`et-region ${selectedId===region.id?'selected':''}`} fill="rgba(255,255,255,.015)" stroke="#c94e60" strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" role="button" tabIndex="0" aria-label={region.name} onClick={()=>onSelect(region,pactByRegion.get(region.id)||null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(region,pactByRegion.get(region.id)||null)}}}/>)}
   <g className="et-region-labels">{allRegions.map(region=><text key={region.id+'-label'} x={region.x} y={region.y} textAnchor="middle" pointerEvents="none">{region.name}</text>)}</g>
   {PACTS.map(p=>{const cap=regionById.get(p.capitalId);return cap?<g key={p.id} className="et-capital"><circle cx={cap.x} cy={cap.y} r="5"/><path d={`M ${cap.x-2.4} ${cap.y+1} L ${cap.x} ${cap.y-2.8} L ${cap.x+2.4} ${cap.y+1} Z`}/></g>:null})}
  </g>
+ <path d={landPath} fill="none" stroke="#9aaca9" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none"/>
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
