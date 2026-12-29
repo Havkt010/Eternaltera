@@ -1,14 +1,14 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Crown,MapPin,ChevronRight,Info} from 'lucide-react';
 
-const W=1600,H=900,DEFAULT_ZOOM=.72,MIN_ZOOM=.45,MAX_ZOOM=1000,EDGE_INSET=58;
+const W=1920,H=1080,BASE_W=1600,BASE_H=900,SCALE_X=1920/1600,SCALE_Y=1080/900,DEFAULT_ZOOM=.72,MIN_ZOOM=.45,MAX_ZOOM=1000,EDGE_INSET=58*1.2;
 const pactSeeds=[
  {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',x:210,y:245},
  {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',x:710,y:300},
  {id:'pact-solstice',name:'Solstice Pact',subtitle:'Central highland alliance',x:1090,y:410},
  {id:'pact-tide',name:'Tide Pact',subtitle:'Eastern maritime alliance',x:1370,y:510},
  {id:'pact-ember',name:'Ember Pact',subtitle:'Southern continental alliance',x:690,y:710},
-];
+].map(p=>({...p,x:p.x*SCALE_X,y:p.y*SCALE_Y}));
 const first=['Aver','Bel','Cael','Dara','Eld','Fara','Galen','Hara','Iver','Jora','Kelan','Luma','Maren','Nera','Orin','Pela','Quen','Rava','Soren','Tala','Uven','Vara','Wren','Xara','Yven','Zora'];
 const second=['dell','mere','vane','ford','hold','reach','haven','crest','fall','wyn','gard','moor','stead','watch','march','vale','shore','field','mont','port','spire','wood','cliff','cross','run','wick'];
 const seeded=n=>{let x=n>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}};
@@ -39,6 +39,7 @@ const fractalizeRing=(poly,seed,depth=2,roughness=.16)=>{
  return out;
 };
 const makeContinent=(cx,cy,rx,ry,seed,phase=0)=>{
+ cx*=SCALE_X;rx*=SCALE_X;cy*=SCALE_Y;ry*=SCALE_Y;
  const rng=seeded(seed),noise=Array.from({length:24},()=>rng()*2-1),base=[];
  const count=64;
  for(let i=0;i<count;i++){
@@ -151,8 +152,8 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  function selectRegion(region,pact){setSelected(region);setActivePact(pact);}
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false);}}
  return <div className="et-map-page">
- <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>Fractal coastlines · irregular borders · 182 named territories · five pacts.</p></div><div className="et-map-count"><b>182</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
- <div className="et-map-frame"><div className="et-map-toolbar"><span>FRACTAL WORLD ATLAS</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=MIN_ZOOM}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(DEFAULT_ZOOM)}>RESET</button><span>MIN 0.45× · MAX 1000×</span></div></div>
+ <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>1920 × 1080 · 16:9 vector atlas · 182 named territories · five pacts.</p></div><div className="et-map-count"><b>182</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
+ <div className="et-map-frame"><div className="et-map-toolbar"><span>FRACTAL WORLD ATLAS · 1920×1080</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=MIN_ZOOM}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(DEFAULT_ZOOM)}>RESET</button><span>MIN 0.45× · MAX 1000×</span></div></div>
  <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
  <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}>{['a','b','c'].map(copy=><div className="et-map-zoom-copy" key={copy} style={{width:W*zoom,height:H*zoom}}><MapCopy copyId={'atlas-'+copy} onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div>)}</div></div>
  <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> TERRITORY BOUNDARY</span><span><i className="et-legend-sea"/> OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div></div>
