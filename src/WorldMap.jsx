@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Crown,MapPin,ChevronRight,Info} from 'lucide-react';
 
-const W=1600,H=900;
+const W=1600,H=900,DEFAULT_ZOOM=.72,MIN_ZOOM=.45,MAX_ZOOM=1000,EDGE_INSET=58;
 const pactSeeds=[
  {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',x:210,y:245},
  {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',x:710,y:300},
@@ -24,8 +24,11 @@ const continents=[
  [[1000,650],[1060,630],[1120,655],[1170,690],[1220,680],[1270,710],[1320,735],[1380,725],[1430,755],[1480,790],[1530,780],[1600,800],[1600,900],[1450,900],[1370,870],[1290,885],[1200,850],[1120,830],[1050,790],[990,740]],
  [[0,790],[80,780],[150,805],[230,790],[300,820],[360,850],[420,900],[0,900]]
 ];
+// Keep land away from horizontal tile edges so repeated copies meet ocean-to-ocean.
+continents.forEach(poly=>poly.forEach(point=>{if(point[0]===0)point[0]=EDGE_INSET;else if(point[0]===W)point[0]=W-EDGE_INSET;}));
 const polygonPath=poly=>'M '+poly.map(p=>p.join(',')).join(' L ')+' Z';
-const landPath=continents.map(polygonPath).join(' ');
+const smoothPolygonPath=(poly,cut=.14)=>{const n=poly.length,near=(a,b)=>[a[0]+(b[0]-a[0])*cut,a[1]+(b[1]-a[1])*cut],entry=i=>near(poly[i],poly[(i+n-1)%n]),exit=i=>near(poly[i],poly[(i+1)%n]);let d='M '+entry(0).join(',');for(let i=0;i<n;i++)d+=' Q '+poly[i].join(',')+' '+exit(i).join(',')+' L '+entry((i+1)%n).join(',');return d+' Z';};
+const landPath=continents.map(smoothPolygonPath).join(' ');
 const pointInPoly=(x,y,poly)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;}return inside;};
 const onLand=(x,y)=>continents.some(p=>pointInPoly(x,y,p));
 const sampleSites=()=>{const r=seeded(20261228),pts=[];let tries=0;while(pts.length<182&&tries<300000){tries++;const x=10+r()*(W-20),y=10+r()*(H-20);if(onLand(x,y))pts.push({x,y});}return pts;};
@@ -50,28 +53,28 @@ function MapCopy({onSelect,selectedId,copyId,zoom=1}){return <svg className="et-
  </defs>
  <rect x="0" y="0" width={W} height={H} fill="#07131d"/>
  <rect x="0" y="0" width={W} height={H} fill={`url(#sea-grid-${copyId})`}/>
- <path d={landPath} fill={`url(#land-tone-${copyId})`} stroke="#9aaca9" strokeWidth="2.2" strokeLinejoin="round"/>
+ <path d={landPath} fill={`url(#land-tone-${copyId})`} stroke="#9aaca9" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round"/>
  <g clipPath={`url(#land-clip-${copyId})`}>
-  {allRegions.map(region=><path key={region.id} d={region.path} className={`et-region ${selectedId===region.id?'selected':''}`} fill="rgba(255,255,255,.015)" stroke="#c94e60" strokeWidth={1.35} vectorEffect="non-scaling-stroke" role="button" tabIndex="0" aria-label={region.name} onClick={()=>onSelect(region,pactByRegion.get(region.id)||null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(region,pactByRegion.get(region.id)||null)}}}/>)}
+  {allRegions.map(region=><path key={region.id} d={region.path} className={`et-region ${selectedId===region.id?'selected':''}`} fill="rgba(255,255,255,.015)" stroke="#c94e60" strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" role="button" tabIndex="0" aria-label={region.name} onClick={()=>onSelect(region,pactByRegion.get(region.id)||null)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(region,pactByRegion.get(region.id)||null)}}}/>)}
   <g className="et-region-labels">{allRegions.map(region=><text key={region.id+'-label'} x={region.x} y={region.y} textAnchor="middle" pointerEvents="none">{region.name}</text>)}</g>
   {PACTS.map(p=>{const cap=regionById.get(p.capitalId);return cap?<g key={p.id} className="et-capital"><circle cx={cap.x} cy={cap.y} r="5"/><path d={`M ${cap.x-2.4} ${cap.y+1} L ${cap.x} ${cap.y-2.8} L ${cap.x+2.4} ${cap.y+1} Z`}/></g>:null})}
  </g>
  </svg>}
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false);
- const [selectionError,setSelectionError]=useState(''),[zoom,setZoom]=useState(1),previousZoom=useRef(1);
+ const [selectionError,setSelectionError]=useState(''),[zoom,setZoom]=useState(DEFAULT_ZOOM),previousZoom=useRef(DEFAULT_ZOOM);
  useEffect(()=>{const el=viewport.current;if(!el){previousZoom.current=zoom;return;}const center=el.clientWidth/2,ratio=zoom/previousZoom.current;el.scrollLeft=(el.scrollLeft+center)*ratio-center;previousZoom.current=zoom;},[zoom]);
- useEffect(()=>{const el=viewport.current;if(el)el.scrollLeft=W;},[]);
+ useEffect(()=>{const el=viewport.current;if(el)el.scrollLeft=W*DEFAULT_ZOOM;},[]);
  const worldWidth=W*zoom;
  const onScroll=()=>{const el=viewport.current;if(!el)return;if(el.scrollLeft<worldWidth*.45)el.scrollLeft+=worldWidth;if(el.scrollLeft>worldWidth*1.55)el.scrollLeft-=worldWidth;};
- const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(1,Math.min(1000,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault();}};
- const zoomBy=f=>setZoom(z=>Math.max(1,Math.min(1000,z*f)));
+ const onWheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom(z=>Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,z*Math.exp(-e.deltaY*.003))));return;}if(Math.abs(e.deltaX)<Math.abs(e.deltaY)&&e.shiftKey){e.currentTarget.scrollLeft+=e.deltaY;e.preventDefault();}};
+ const zoomBy=f=>setZoom(z=>Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,z*f)));
  const start=useRef(null),pointerDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;if(e.pointerType!=='mouse')return;start.current={x:e.clientX,left:viewport.current.scrollLeft};},pointerMove=e=>{if(start.current)viewport.current.scrollLeft=start.current.left-(e.clientX-start.current.x);},pointerUp=()=>{start.current=null;};
  function selectRegion(region,pact){setSelected(region);setActivePact(pact);}
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p);}catch(err){setSelectionError(err.message||'Unable to save your choice.');}finally{setChoosing(false);}}
  return <div className="et-map-page">
  <div className="et-map-heading"><div><div className="section-kicker"><span/> WORLD CARTOGRAPHY</div><h1>World <em>maps.</em></h1><p>Procedural vector atlas · 182 named territories · five geopolitical pacts.</p></div><div className="et-map-count"><b>182</b><span>TERRITORIES</span><b>05</b><span>PACTS</span></div></div>
- <div className="et-map-frame"><div className="et-map-toolbar"><span>PROCEDURAL VECTOR ATLAS</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=1}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(1)}>RESET</button><span>MAX 1000×</span></div></div>
+ <div className="et-map-frame"><div className="et-map-toolbar"><span>PROCEDURAL VECTOR ATLAS</span><div className="et-map-zoom"><button type="button" onClick={()=>zoomBy(.5)} disabled={zoom<=MIN_ZOOM}>−</button><strong>{zoom.toFixed(zoom>=100?0:zoom>=10?1:2)}×</strong><button type="button" onClick={()=>zoomBy(2)} disabled={zoom>=1000}>+</button><button type="button" onClick={()=>setZoom(DEFAULT_ZOOM)}>RESET</button><span>MIN 0.45× · MAX 1000×</span></div></div>
  <div className="et-map-viewport" ref={viewport} onScroll={onScroll} onWheel={onWheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp}>
  <div className="et-map-track" style={{width:W*3*zoom,height:H*zoom}}>{['a','b','c'].map(copy=><div className="et-map-zoom-copy" key={copy} style={{width:W*zoom,height:H*zoom}}><MapCopy copyId={'atlas-'+copy} onSelect={selectRegion} selectedId={selected?.id} zoom={zoom}/></div>)}</div></div>
  <div className="et-map-legend"><span><i className="et-legend-land"/> LAND / TERRITORY</span><span><i className="et-legend-border"/> TERRITORY BOUNDARY</span><span><i className="et-legend-sea"/> OCEAN</span><span><i className="et-legend-capital"/> PACT CAPITAL</span></div></div>
