@@ -414,3 +414,15 @@
 .et-map-zoom-copy{flex:0 0 auto;overflow:hidden}
 .et-world-svg{max-width:none;max-height:none}
 @media(max-width:600px){.et-map-toolbar{align-items:flex-start;flex-direction:column}.et-map-zoom{width:100%;justify-content:flex-end}.et-map-zoom span{margin-left:auto}}
+
+/* Remove the browser's blue rectangular focus ring from selectable map tiles.
+   Selection remains visible through each tile's own border/highlight styling. */
+svg [role="button"]{
+  outline:none;
+  -webkit-tap-highlight-color:transparent;
+}
+svg [role="button"]:focus,
+svg [role="button"]:focus-visible{
+  outline:none!important;
+  box-shadow:none!important;
+}
