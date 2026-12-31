@@ -17,21 +17,20 @@ function makeHex(lon,lat,rx,ry,phase=0){
  ring.push(ring[0]);return {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}};
 }
 function organicCenters(count,cx,cy,rx,ry,seed=0){
- const candidates=[];
- const stepX=4.35,stepY=3.75;
- for(let row=-14;row<=14;row++){
-  for(let col=-18;col<=18;col++){
-   const x=col*stepX+(row%2)*stepX*.5;
-   const y=row*stepY;
+ const candidates=[],hexRadius=2.35,stepX=1.5*hexRadius,stepY=Math.sqrt(3)*hexRadius;
+ for(let col=-18;col<=18;col++){
+  for(let row=-14;row<=14;row++){
+   const x=col*stepX,y=row*stepY+(Math.abs(col)%2)*stepY*.5;
    const angle=Math.atan2(y/ry,x/rx);
-   const wave=1+.105*Math.sin(angle*3+seed)+.065*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*9+seed*1.7);
+   const wave=1+.12*Math.sin(angle*3+seed)+.075*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*8+seed*1.7);
    const radius=Math.sqrt((x/rx)**2+(y/ry)**2);
-   if(radius<wave)candidates.push({lon:cx+x,lat:cy+y,score:radius+Math.sin(col*1.7+row*.8+seed)*.018});
+   if(radius<wave)candidates.push({lon:cx+x,lat:cy+y,score:radius});
   }
  }
  candidates.sort((a,b)=>a.score-b.score);
  return candidates.slice(0,count);
 }
+
 function buildWorld(){
  const regions=[];
  const continents=[
@@ -44,7 +43,7 @@ function buildWorld(){
  continents.forEach((land,ci)=>{
   const points=organicCenters(land.count,land.cx,land.cy,land.rx,land.ry,land.seed);
   points.forEach(({lon,lat},i)=>{
-   const feature=makeHex(lon,lat,2.55,2.22,((i*7+ci*3)%9)*.035);
+   const feature=makeHex(lon,lat,2.35,2.035,0);
    const name=land.name+' '+String(i+1).padStart(3,'0');
    feature.properties={name,admin:land.name};
    regions.push({id:'land-'+String(n++).padStart(3,'0'),name,country:land.name,displayName:name+' · '+land.name,centroid:[lon,lat],feature,index:regions.length,kind:'land'});
@@ -54,7 +53,7 @@ function buildWorld(){
  for(let i=0;i<70;i++){
   const a=(i/70)*Math.PI*2,rad=1+(i%5)*.55;
   const lon=35+Math.cos(a)*(26+rad),lat=-39+Math.sin(a)*(19+rad*.55);
-  const feature=makeHex(lon,lat,1.12,.88,a*.7);
+  const feature=makeHex(lon,lat,1.18,1.02,0);
   const name='Neridia Isles '+String(i+1).padStart(2,'0');
   feature.properties={name,admin:'Outer Neridian Archipelago'};
   regions.push({id:'isle-'+String(i+1).padStart(3,'0'),name,country:'Outer Neridian Archipelago',displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'island'});
@@ -64,7 +63,7 @@ function buildWorld(){
   const side=i<25?0:1,j=i%25;
   const lon=(side===0?-67:151)+(j%5-2)*10;
   const lat=-48+Math.floor(j/5)*23+(j%2)*3;
-  const feature=makeHex(lon,lat,7.6,5.6,(j%3)*.2);
+  const feature=makeHex(lon,lat,4.8,4.16,0);
   const name=(side===0?'Pelagic Ocean':'Thalassic Ocean')+' Sector '+String(j+1).padStart(2,'0');
   feature.properties={name,admin:side===0?'Pelagic Ocean':'Thalassic Ocean'};
   regions.push({id:'ocean-'+String(i+1).padStart(3,'0'),name,country:feature.properties.admin,displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'ocean'});
@@ -106,9 +105,9 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
  const pactColor=p=>p?.color||'#b7c5c7';
  return <div className="et-map-page et-globe-page">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Fictional planet atlas · {world?regions.length.toLocaleString():'—'} generated polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
+  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>New hex-tiled fictional planet · {world?regions.length.toLocaleString():'—'} generated polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame et-globe-frame">
-   <div className="et-map-toolbar"><span>ETERNALTERA · FICTIONAL WORLD / PRIME</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
+   <div className="et-map-toolbar"><span>ETERNALTERA · NEW HEXAGONAL WORLD</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
    {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating spherical territory atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
     <canvas ref={viewport} className="et-globe-svg et-globe-canvas" aria-label="Interactive fictional Eternaltera globe" onClick={onCanvasClick} />
    </div><div className="et-globe-instruction">DRAG TO ROTATE · SCROLL TO ZOOM</div></div>}
@@ -117,7 +116,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
    <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a visible territory on the globe to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>
-  <div className="et-map-source">ETERNALTERA PRIME · FICTIONAL PLANET · ORIGINAL CONTINENTS · 650 CUSTOM POLYGONS · FIVE PACTS</div>
+  <div className="et-map-source">ETERNALTERA · NEW HEXAGONAL GLOBE · 650 POLYGONS · FIVE PACTS</div>
   {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve assigned territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{pacts.map(p=><article key={p.id} className="et-chooser-card" style={{borderTop:'3px solid '+p.color}}><div className="et-chooser-card-top" style={{color:p.color}}><Crown size={18}/><span>12 REGIONS</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.displayName}</span>)}</div><button disabled={choosing||!world} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'}</button></article>)}</div></div>}
  </div>
 }
