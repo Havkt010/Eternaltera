@@ -16,43 +16,55 @@ function makeHex(lon,lat,rx,ry,phase=0){
  for(let k=0;k<6;k++){const a=phase+k*Math.PI/3;ring.push([lon+Math.cos(a)*rx,Math.max(-82,Math.min(82,lat+Math.sin(a)*ry))]);}
  ring.push(ring[0]);return {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}};
 }
-function sunflower(count,cx,cy,rx,ry,phase=0){
- const out=[],golden=Math.PI*(3-Math.sqrt(5));
- for(let i=0;i<count;i++){const radius=Math.sqrt((i+.5)/count),a=i*golden+phase;out.push([cx+Math.cos(a)*rx*radius,cy+Math.sin(a)*ry*radius]);}
- return out;
+function organicCenters(count,cx,cy,rx,ry,seed=0){
+ const candidates=[];
+ const stepX=4.35,stepY=3.75;
+ for(let row=-14;row<=14;row++){
+  for(let col=-18;col<=18;col++){
+   const x=col*stepX+(row%2)*stepX*.5;
+   const y=row*stepY;
+   const angle=Math.atan2(y/ry,x/rx);
+   const wave=1+.105*Math.sin(angle*3+seed)+.065*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*9+seed*1.7);
+   const radius=Math.sqrt((x/rx)**2+(y/ry)**2);
+   if(radius<wave)candidates.push({lon:cx+x,lat:cy+y,score:radius+Math.sin(col*1.7+row*.8+seed)*.018});
+  }
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ return candidates.slice(0,count);
 }
 function buildWorld(){
  const regions=[];
  const continents=[
-  {name:'Asterion',count:150,cx:-112,cy:24,rx:39,ry:30},
-  {name:'Vespera',count:150,cx:-12,cy:13,rx:37,ry:29},
-  {name:'Kharon',count:150,cx:100,cy:22,rx:42,ry:31},
-  {name:'Neridia',count:80,cx:35,cy:-39,rx:23,ry:17}
+  {name:'Asterion',count:150,cx:-112,cy:24,rx:35,ry:27,seed:1},
+  {name:'Vespera',count:150,cx:-12,cy:13,rx:34,ry:26,seed:2},
+  {name:'Kharon',count:150,cx:100,cy:22,rx:38,ry:28,seed:3},
+  {name:'Neridia',count:80,cx:35,cy:-39,rx:21,ry:15,seed:4}
  ];
  let n=1;
  continents.forEach((land,ci)=>{
-  const points=sunflower(land.count,land.cx,land.cy,land.rx,land.ry,ci*.7);
-  points.forEach(([lon,lat],i)=>{
-   const radius=ci===3?2.9:3.15;
-   const feature=makeHex(lon,lat,radius,radius*.82,(i%5)*.08);
+  const points=organicCenters(land.count,land.cx,land.cy,land.rx,land.ry,land.seed);
+  points.forEach(({lon,lat},i)=>{
+   const feature=makeHex(lon,lat,2.55,2.22,((i*7+ci*3)%9)*.035);
    const name=land.name+' '+String(i+1).padStart(3,'0');
    feature.properties={name,admin:land.name};
    regions.push({id:'land-'+String(n++).padStart(3,'0'),name,country:land.name,displayName:name+' · '+land.name,centroid:[lon,lat],feature,index:regions.length,kind:'land'});
   });
  });
- // Seventy small archipelago territories form a broken chain around Neridia.
+ // A broken chain of seventy fictional island territories surrounds Neridia.
  for(let i=0;i<70;i++){
-  const a=(i/70)*Math.PI*2,rad=1+(i%4)*.7;
-  const lon=35+Math.cos(a)*(27+rad),lat=-39+Math.sin(a)*(20+rad*.55);
-  const feature=makeHex(lon,lat,1.05,0.82,a);
+  const a=(i/70)*Math.PI*2,rad=1+(i%5)*.55;
+  const lon=35+Math.cos(a)*(26+rad),lat=-39+Math.sin(a)*(19+rad*.55);
+  const feature=makeHex(lon,lat,1.12,.88,a*.7);
   const name='Neridia Isles '+String(i+1).padStart(2,'0');
   feature.properties={name,admin:'Outer Neridian Archipelago'};
   regions.push({id:'isle-'+String(i+1).padStart(3,'0'),name,country:'Outer Neridian Archipelago',displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'island'});
  }
- // Fifty large ocean jurisdictions, split between the two open oceans.
+ // Fifty custom ocean jurisdictions are distributed through the two fictional oceans.
  for(let i=0;i<50;i++){
-  const side=i<25?0:1,j=i%25,lon=(side===0?-67:151)+(j%5-2)*10,lat=-48+Math.floor(j/5)*23+(j%2)*3;
-  const feature=makeHex(lon,lat,8.4,6.2,(j%3)*.2);
+  const side=i<25?0:1,j=i%25;
+  const lon=(side===0?-67:151)+(j%5-2)*10;
+  const lat=-48+Math.floor(j/5)*23+(j%2)*3;
+  const feature=makeHex(lon,lat,7.6,5.6,(j%3)*.2);
   const name=(side===0?'Pelagic Ocean':'Thalassic Ocean')+' Sector '+String(j+1).padStart(2,'0');
   feature.properties={name,admin:side===0?'Pelagic Ocean':'Thalassic Ocean'};
   regions.push({id:'ocean-'+String(i+1).padStart(3,'0'),name,country:feature.properties.admin,displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'ocean'});
@@ -81,9 +93,9 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
  const pactColor=p=>p?.color||'#b7c5c7';
  return <div className="et-map-page et-globe-page">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Interactive spherical atlas · {world?regions.length.toLocaleString():'—'} generated polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
+  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Fictional planet atlas · {world?regions.length.toLocaleString():'—'} generated polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame et-globe-frame">
-   <div className="et-map-toolbar"><span>ETERNALTERA PRIME · ORTHOGRAPHIC GLOBE</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
+   <div className="et-map-toolbar"><span>ETERNALTERA · FICTIONAL WORLD / PRIME</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
    {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating spherical territory atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" ref={viewport} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
     <svg className="et-globe-svg" viewBox={'0 0 '+SIZE+' '+SIZE} role="group" aria-label="Interactive Eternaltera spherical globe">
      <defs><radialGradient id="et-ocean"><stop offset="0%" stopColor="#173e51"/><stop offset="72%" stopColor="#0c2738"/><stop offset="100%" stopColor="#061522"/></radialGradient><clipPath id="et-globe-clip"><circle cx={SIZE/2} cy={SIZE/2} r={340*zoom}/></clipPath><radialGradient id="et-atmosphere"><stop offset="78%" stopColor="#72b6d0" stopOpacity="0"/><stop offset="100%" stopColor="#72b6d0" stopOpacity=".22"/></radialGradient></defs>
@@ -99,7 +111,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
    <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a visible territory on the globe to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>
-  <div className="et-map-source">ETERNALTERA PRIME · CUSTOM 650-POLYGON ATLAS · 600 LAND + 50 OCEAN · FIVE PACTS COLOR-CODED</div>
+  <div className="et-map-source">ETERNALTERA PRIME · FICTIONAL PLANET · ORIGINAL CONTINENTS · 650 CUSTOM POLYGONS · FIVE PACTS</div>
   {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve assigned territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{pacts.map(p=><article key={p.id} className="et-chooser-card" style={{borderTop:'3px solid '+p.color}}><div className="et-chooser-card-top" style={{color:p.color}}><Crown size={18}/><span>12 REGIONS</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.displayName}</span>)}</div><button disabled={choosing||!world} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'}</button></article>)}</div></div>}
  </div>
 }
