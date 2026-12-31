@@ -37,7 +37,7 @@ function buildWorld(){
   {name:'Asterion',count:150,cx:-112,cy:24,rx:35,ry:27,seed:1},
   {name:'Vespera',count:150,cx:-12,cy:13,rx:34,ry:26,seed:2},
   {name:'Kharon',count:150,cx:100,cy:22,rx:38,ry:28,seed:3},
-  {name:'Neridia',count:80,cx:35,cy:-39,rx:21,ry:15,seed:4}
+  {name:'Neridia',count:80,cx:35,cy:-39,rx:22,ry:17,seed:4}
  ];
  let n=1;
  continents.forEach((land,ci)=>{
