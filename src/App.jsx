@@ -198,7 +198,7 @@ export default function App(){
  </div>;
 
  const renderDiplomacy=()=> <div className="page-stack">
-  <SectionHeading eyebrow="FOREIGN AFFAIRS" title="Diplomatic <em>relations.</em>" description="Establish channels with other pacts. Diplomatic actions are shared across the persistent world."/>
+  <SectionHeading eyebrow="FOREIGN AFFAIRS" title={<>Diplomatic <em>relations.</em></>} description="Establish channels with other pacts. Diplomatic actions are shared across the persistent world."/>
   <div className="diplomacy-grid">{PACTS.filter(p=>p.id!==user.pactId).map(other=>{
    const relation=ownRelation(other.id),open=relation?.status==='channel_open';
    return <article className="panel pact-diplomacy-card" key={other.id} style={{'--pact-color':other.color}}>
@@ -210,7 +210,7 @@ export default function App(){
  </div>;
 
  const renderEconomy=()=> <div className="page-stack">
-  <SectionHeading eyebrow="NATIONAL ECONOMY" title="Build your <em>productive base.</em>" description="Treasury accumulates over time. Invest in industry to increase your national income."/>
+  <SectionHeading eyebrow="NATIONAL ECONOMY" title={<>Build your <em>productive base.</em></>} description="Treasury accumulates over time. Invest in industry to increase your national income."/>
   <div className="economy-hero panel"><div><span className="eyebrow">AVAILABLE TREASURY</span><strong>{money(state.treasury)}</strong><p>Current national income: {money(state.incomePerHour)} per hour.</p></div><div className="economy-hero-mark"><TrendingUp size={38}/></div></div>
   <div className="development-grid">
    <article className="panel development-card"><span className="development-icon gold"><Factory size={20}/></span><span className="eyebrow">PRODUCTION</span><h2>Industrial network</h2><strong>Level {state.industryLevel}</strong><p>Each expansion increases your national production and recurring treasury income.</p><ActionButton icon={Building2} title="Expand industry" description="Increase hourly income by 650." cost={2500} disabled={!actionAllowed(2500)} busy={actionBusy==='industry'} onClick={()=>runAction('industry')}/></article>
@@ -219,13 +219,13 @@ export default function App(){
  </div>;
 
  const renderResearch=()=> <div className="page-stack">
-  <SectionHeading eyebrow="KNOWLEDGE & DEVELOPMENT" title="National <em>research.</em>" description="Invest in discovery to strengthen your state's long-term capabilities."/>
+  <SectionHeading eyebrow="KNOWLEDGE & DEVELOPMENT" title={<>National <em>research.</em></>} description="Invest in discovery to strengthen your state's long-term capabilities."/>
   <div className="research-overview panel"><div className="research-symbol"><FlaskConical size={28}/></div><div><span className="eyebrow">RESEARCH LEVEL</span><strong>{state.researchLevel}</strong><p>{number(state.researchPoints)} accumulated research points</p></div><div className="research-divider"/><div><span className="eyebrow">NEXT INVESTMENT</span><b>¤ 2,200</b><p>One research level per investment.</p></div></div>
   <section className="panel research-action"><div><span className="eyebrow">RESEARCH DIRECTIVE</span><h2>Fund the national research programme</h2><p>Allocate treasury to universities, laboratories and strategic research institutions.</p></div><button className="primary-button" onClick={()=>runAction('research')} disabled={!actionAllowed(2200)||actionBusy==='research'}>{actionBusy==='research'?'PROCESSING…':'ALLOCATE ¤ 2,200'}<ArrowUpRight size={15}/></button></section>
  </div>;
 
  const renderChronicle=()=> <div className="page-stack">
-  <SectionHeading eyebrow="PERSISTENT WORLD HISTORY" title="World <em>chronicle.</em>" description="A shared record of founding decisions, economic investments and diplomatic actions across the world." action={<button className="secondary-button" onClick={loadGame} disabled={gameLoading}>{gameLoading?'SYNCING…':'REFRESH FEED'}<Activity size={13}/></button>}/>
+  <SectionHeading eyebrow="PERSISTENT WORLD HISTORY" title={<>World <em>chronicle.</em></>} description="A shared record of founding decisions, economic investments and diplomatic actions across the world." action={<button className="secondary-button" onClick={loadGame} disabled={gameLoading}>{gameLoading?'SYNCING…':'REFRESH FEED'}<Activity size={13}/></button>}/>
   <section className="panel full-chronicle"><EventList events={state.events}/></section>
  </div>;
 
