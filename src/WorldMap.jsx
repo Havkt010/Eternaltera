@@ -97,9 +97,9 @@ function buildWorld(){
  const regions=[],masks=[];
  const continents=[
   {name:'Asterion',count:150,cx:-112,cy:31,rx:34,ry:26,seed:1},
-  {name:'Vespera',count:150,cx:-10,cy:28,rx:29,ry:23,seed:2},
+  {name:'Vespera',count:150,cx:-10,cy:28,rx:30,ry:24,seed:2},
   {name:'Kharon',count:150,cx:103,cy:30,rx:38,ry:28,seed:3},
-  {name:'Neridia',count:80,cx:38,cy:-42,rx:21,ry:14,seed:4}
+  {name:'Neridia',count:80,cx:38,cy:-42,rx:24,ry:18,seed:4}
  ];
  let n=1;
  // Fifty irregular ocean jurisdictions form two broad maritime corridors.
