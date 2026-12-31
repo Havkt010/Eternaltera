@@ -127,7 +127,6 @@ export default function App(){
   return ()=>{active=false;window.clearInterval(timer);};
  },[user?.id,user?.pactId]);
 
- const updateForm=patch=>setForm(v=>({...v,...patch}));
  const switchMode=value=>{setMode(value);setError('');setForm({username:'',email:'',password:'',confirm:''});};
  const submit=async e=>{
   e.preventDefault();setError('');
@@ -162,7 +161,7 @@ export default function App(){
  const navTo=id=>{setSection(id);setSidebarOpen(false);};
 
  if(checking)return <main className="loading-screen"><div className="brand-emblem"><Globe2 size={23}/></div><span>CONNECTING TO THE WORLD NETWORK…</span></main>;
- if(!user)return <AuthScreen mode={mode} setMode={switchMode} form={form} setForm={updateForm} busy={busy} error={error} onSubmit={submit}/>;
+ if(!user)return <AuthScreen mode={mode} setMode={switchMode} form={form} setForm={setForm} busy={busy} error={error} onSubmit={submit}/>;
  if(!user.pactId)return <Onboarding user={user} onChoosePact={choosePact} onLogout={logout}/>;
 
  const state=game||{treasury:18000,influence:42,stability:72,population:1240000,incomePerHour:1100,industryLevel:1,researchLevel:1,researchPoints:0,defenseLevel:1,memberCount:0,registeredPlayers:0,events:[],pactMembers:[],relations:[]};
