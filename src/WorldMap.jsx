@@ -4,17 +4,70 @@ import {geoOrthographic,geoPath,geoContains,geoDistance} from 'd3-geo';
 
 const SIZE=820;
 const PACT_SEEDS=[
- {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',coords:[-42,62],color:'#d9a441',dark:'#79551f'},
- {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',coords:[-64,-7],color:'#55b98a',dark:'#245c45'},
- {id:'pact-solstice',name:'Solstice Pact',subtitle:'Central highland alliance',coords:[42,25],color:'#7b9de4',dark:'#354d86'},
- {id:'pact-tide',name:'Tide Pact',subtitle:'Eastern maritime alliance',coords:[124,18],color:'#4bc3cf',dark:'#22616b'},
- {id:'pact-ember',name:'Ember Pact',subtitle:'Southern continental alliance',coords:[25,-25],color:'#d87865',dark:'#783c35'}
+ {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',coords:[-119,47],color:'#d9a441',dark:'#79551f'},
+ {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',coords:[-13,28],color:'#55b98a',dark:'#245c45'},
+ {id:'pact-solstice',name:'Solstice Pact',subtitle:'Eastern continental alliance',coords:[105,39],color:'#7b9de4',dark:'#354d86'},
+ {id:'pact-tide',name:'Tide Pact',subtitle:'Southern archipelago alliance',coords:[39,-42],color:'#4bc3cf',dark:'#22616b'},
+ {id:'pact-ember',name:'Ember Pact',subtitle:'Southern frontier alliance',coords:[-8,4],color:'#d87865',dark:'#783c35'}
 ];
 
-function makeHex(lon,lat,rx,ry,phase=0){
+function seeded(seed,step=0){
+ const x=Math.sin((seed+1)*127.1+(step+1)*311.7)*43758.5453;
+ return x-Math.floor(x);
+}
+function featureFromRing(ring){
+ const closed=ring.length&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring:ring.concat([ring[0]]);
+ return {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[closed]}};
+}
+function clipHalfPlane(poly,nx,ny,c){
+ if(!poly.length)return [];
+ const out=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length];
+  const va=nx*a[0]+ny*a[1]-c,vb=nx*b[0]+ny*b[1]-c;
+  const insideA=va<=1e-8,insideB=vb<=1e-8;
+  if(insideA!==insideB){
+   const t=va/(va-vb);
+   out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+  }
+  if(insideB)out.push(b);
+ }
+ return out;
+}
+function makeVoronoiCells(points,cx,cy,rx,ry){
+ const sx=Math.max(.48,Math.cos(cy*Math.PI/180));
+ const sites=points.map(p=>[(p.lon-cx)*sx,p.lat-cy]);
+ return points.map((point,i)=>{
+  let poly=[[-rx*sx*1.48,-ry*1.48],[rx*sx*1.48,-ry*1.48],[rx*sx*1.48,ry*1.48],[-rx*sx*1.48,ry*1.48]];
+  const a=sites[i];
+  for(let j=0;j<sites.length&&poly.length;j++){
+   if(i===j)continue;
+   const b=sites[j],dx=b[0]-a[0],dy=b[1]-a[1];
+   if(dx*dx+dy*dy>Math.pow(Math.max(rx,ry)*2.9,2))continue;
+   poly=clipHalfPlane(poly,2*dx,2*dy,b[0]*b[0]+b[1]*b[1]-a[0]*a[0]-a[1]*a[1]);
+  }
+  const ring=poly.map(p=>[cx+p[0]/sx,cy+p[1]]);
+  return featureFromRing(ring.length>=3?ring:[[point.lon-.2,point.lat-.2],[point.lon+.2,point.lat-.2],[point.lon,point.lat+.2]]);
+ });
+}
+function makeCoast(land){
  const ring=[];
- for(let k=0;k<6;k++){const a=phase+k*Math.PI/3;ring.push([lon+Math.cos(a)*rx,Math.max(-82,Math.min(82,lat+Math.sin(a)*ry))]);}
- ring.push(ring[0]);return {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ring]}};
+ for(let i=0;i<160;i++){
+  const a=i/160*Math.PI*2;
+  const wave=1+.115*Math.sin(a*3+land.seed)+.072*Math.cos(a*5-land.seed*.8)+.035*Math.sin(a*9+land.seed*1.6);
+  ring.push([land.cx+Math.cos(a)*land.rx*wave,land.cy+Math.sin(a)*land.ry*wave]);
+ }
+ return featureFromRing(ring);
+}
+function pointInRing(point,feature){
+ const ring=feature.geometry.coordinates[0];
+ const x=point[0],y=point[1];let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+  const cross=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi+1e-12)+xi);
+  if(cross)inside=!inside;
+ }
+ return inside;
 }
 function organicCenters(count,cx,cy,rx,ry,seed=0){
  const candidates=[],hexRadius=2.35,stepX=1.5*hexRadius,stepY=Math.sqrt(3)*hexRadius;
@@ -22,7 +75,7 @@ function organicCenters(count,cx,cy,rx,ry,seed=0){
   for(let row=-14;row<=14;row++){
    const x=col*stepX,y=row*stepY+(Math.abs(col)%2)*stepY*.5;
    const angle=Math.atan2(y/ry,x/rx);
-   const wave=1+.12*Math.sin(angle*3+seed)+.075*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*8+seed*1.7);
+   const wave=1+.115*Math.sin(angle*3+seed)+.072*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*9+seed*1.6);
    const radius=Math.sqrt((x/rx)**2+(y/ry)**2);
    if(radius<wave)candidates.push({lon:cx+x,lat:cy+y,score:radius});
   }
@@ -30,43 +83,67 @@ function organicCenters(count,cx,cy,rx,ry,seed=0){
  candidates.sort((a,b)=>a.score-b.score);
  return candidates.slice(0,count);
 }
-
+function makeIsland(lon,lat,index){
+ const sides=6+(index%3),ring=[];
+ const rx=.8+(index%5)*.105,ry=.52+(index%4)*.09;
+ for(let k=0;k<sides;k++){
+  const a=(k/sides)*Math.PI*2+seeded(index,1)*.28;
+  const r=.76+seeded(index,k+2)*.48;
+  ring.push([lon+Math.cos(a)*rx*r,lat+Math.sin(a)*ry*r]);
+ }
+ return featureFromRing(ring);
+}
 function buildWorld(){
- const regions=[];
+ const regions=[],masks=[];
  const continents=[
-  {name:'Asterion',count:150,cx:-112,cy:24,rx:35,ry:27,seed:1},
-  {name:'Vespera',count:150,cx:-12,cy:13,rx:34,ry:26,seed:2},
-  {name:'Kharon',count:150,cx:100,cy:22,rx:38,ry:28,seed:3},
-  {name:'Neridia',count:80,cx:35,cy:-39,rx:22,ry:17,seed:4}
+  {name:'Asterion',count:150,cx:-112,cy:31,rx:34,ry:26,seed:1},
+  {name:'Vespera',count:150,cx:-10,cy:28,rx:29,ry:23,seed:2},
+  {name:'Kharon',count:150,cx:103,cy:30,rx:38,ry:28,seed:3},
+  {name:'Neridia',count:80,cx:38,cy:-42,rx:21,ry:14,seed:4}
  ];
  let n=1;
- continents.forEach((land,ci)=>{
-  const points=organicCenters(land.count,land.cx,land.cy,land.rx,land.ry,land.seed);
-  points.forEach(({lon,lat},i)=>{
-   const feature=makeHex(lon,lat,2.35,2.035,0);
-   const name=land.name+' '+String(i+1).padStart(3,'0');
-   feature.properties={name,admin:land.name};
-   regions.push({id:'land-'+String(n++).padStart(3,'0'),name,country:land.name,displayName:name+' · '+land.name,centroid:[lon,lat],feature,index:regions.length,kind:'land'});
+ // Fifty irregular ocean jurisdictions form two broad maritime corridors.
+ const oceanGroups=[
+  {name:'Pelagic Ocean',cx:-62,cy:27,rx:17,ry:40,seed:21},
+  {name:'Thalassic Ocean',cx:47,cy:27,rx:17,ry:39,seed:22}
+ ];
+ oceanGroups.forEach(group=>{
+  const points=[];
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+   const index=row*5+col;
+   points.push({lon:group.cx+(col-2)*group.rx*.47+(seeded(group.seed,index)-.5)*1.05,lat:group.cy+(row-2)*group.ry*.43+(seeded(group.seed,index+31)-.5)*1.1});
+  }
+  const cells=makeVoronoiCells(points,group.cx,group.cy,group.rx,group.ry);
+  cells.forEach((feature,i)=>{
+   const name=group.name+' Sector '+String(i+1).padStart(2,'0');
+   feature.properties={name,admin:group.name};
+   regions.push({id:'ocean-'+String(n++).padStart(3,'0'),name,country:group.name,displayName:name,centroid:[points[i].lon,points[i].lat],feature,index:regions.length,kind:'ocean'});
   });
  });
- // A broken chain of seventy fictional island territories surrounds Neridia.
+ continents.forEach((land,ci)=>{
+  const mask=makeCoast(land);masks.push({name:land.name,feature:mask});
+  const base=organicCenters(land.count,land.cx,land.cy,land.rx,land.ry,land.seed);
+  const points=base.map((p,i)=>{
+   const lon=p.lon+(seeded(ci+11,i)-.5)*.72;
+   const lat=p.lat+(seeded(ci+17,i+9)-.5)*.62;
+   return pointInRing([lon,lat],mask)?{lon,lat}:p;
+  });
+  const cells=makeVoronoiCells(points,land.cx,land.cy,land.rx,land.ry);
+  cells.forEach((feature,i)=>{
+   const name=land.name+' '+String(i+1).padStart(3,'0');
+   feature.properties={name,admin:land.name};
+   regions.push({id:'land-'+String(n++).padStart(3,'0'),name,country:land.name,displayName:name+' · '+land.name,centroid:[points[i].lon,points[i].lat],feature,index:regions.length,kind:'land',continent:land.name});
+  });
+ });
+ // Seventy small, individually named islands form a broken arc around Neridia.
  for(let i=0;i<70;i++){
-  const a=(i/70)*Math.PI*2,rad=1+(i%5)*.55;
-  const lon=35+Math.cos(a)*(26+rad),lat=-39+Math.sin(a)*(19+rad*.55);
-  const feature=makeHex(lon,lat,1.18,1.02,0);
+  const a=(i/70)*Math.PI*2,ring=1+(i%5)*.23;
+  const lon=38+Math.cos(a)*(27+ring*1.15)+(seeded(71,i)-.5)*1.1;
+  const lat=-42+Math.sin(a)*(19+ring*.75)+(seeded(91,i)-.5)*.8;
+  const feature=makeIsland(lon,lat,i);
   const name='Neridia Isles '+String(i+1).padStart(2,'0');
   feature.properties={name,admin:'Outer Neridian Archipelago'};
   regions.push({id:'isle-'+String(i+1).padStart(3,'0'),name,country:'Outer Neridian Archipelago',displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'island'});
- }
- // Fifty custom ocean jurisdictions are distributed through the two fictional oceans.
- for(let i=0;i<50;i++){
-  const side=i<25?0:1,j=i%25;
-  const lon=(side===0?-67:151)+(j%5-2)*10;
-  const lat=-48+Math.floor(j/5)*23+(j%2)*3;
-  const feature=makeHex(lon,lat,4.8,4.16,0);
-  const name=(side===0?'Pelagic Ocean':'Thalassic Ocean')+' Sector '+String(j+1).padStart(2,'0');
-  feature.properties={name,admin:side===0?'Pelagic Ocean':'Thalassic Ocean'};
-  regions.push({id:'ocean-'+String(i+1).padStart(3,'0'),name,country:feature.properties.admin,displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'ocean'});
  }
  const claimed=new Set();
  const pacts=PACT_SEEDS.map(seed=>{
@@ -75,7 +152,7 @@ function buildWorld(){
   return {...seed,regions:territories,capitalId:territories[0]?.id||null,capitalName:territories[0]?.displayName||'Unassigned'};
  });
  const pactByRegion=new Map(pacts.flatMap(p=>p.regions.map(r=>[r.id,p])));
- return {regions,pacts,pactByRegion};
+ return {regions,masks,pacts,pactByRegion};
 }
 
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
@@ -89,34 +166,61 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   const canvas=viewport.current;if(!canvas||!world)return;
   const dpr=Math.min(window.devicePixelRatio||1,1.5);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(SIZE*dpr);
   const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,SIZE,SIZE);
-  const center=SIZE/2,radius=340*zoom;
-  // Reset the globe surface to a clean, uniform base texture.
+  const center=SIZE/2,radius=340*zoom,drawPath=geoPath(projection,ctx);
   ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.fillStyle='#0c2738';ctx.fill();
   ctx.save();ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.clip();
-  const drawPath=geoPath(projection,ctx);ctx.beginPath();drawPath({type:'Sphere'});ctx.strokeStyle='#3c7184';ctx.lineWidth=1;ctx.setLineDash([3,8]);ctx.stroke();ctx.setLineDash([]);
-  regions.forEach(r=>{const pact=pactByRegion.get(r.id),isOcean=r.kind==='ocean';ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:(isOcean?'#17465a':r.kind==='island'?'#9caa8b':'#aab9a9');ctx.globalAlpha=pact?.88:.78;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=pact?pact.dark:(isOcean?'#39758a':'#506b69');ctx.lineWidth=pact?1.05:.5;ctx.stroke();if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}});
+  ctx.beginPath();drawPath({type:'Sphere'});ctx.strokeStyle='#315e70';ctx.lineWidth=1;ctx.setLineDash([2,9]);ctx.stroke();ctx.setLineDash([]);
+  // Ocean jurisdictions are painted first so continent coastlines stay clean.
+  regions.filter(r=>r.kind==='ocean').forEach(r=>{
+   ctx.beginPath();drawPath(r.feature);ctx.fillStyle='#17465a';ctx.globalAlpha=.46;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#28657a';ctx.lineWidth=.72;ctx.stroke();
+   if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}
+  });
+  (world.masks||[]).forEach(mask=>{
+   ctx.beginPath();drawPath(mask.feature);ctx.fillStyle='#7f9b8e';ctx.fill();
+   ctx.save();ctx.beginPath();drawPath(mask.feature);ctx.clip();
+   regions.filter(r=>r.kind==='land'&&r.continent===mask.name).forEach(r=>{
+    const pact=pactByRegion.get(r.id);
+    ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:'#a9b9a9';ctx.globalAlpha=pact?.91:.9;ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=pact?pact.dark:'#526b65';ctx.lineWidth=pact?1.02:.68;ctx.stroke();
+    if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.15;ctx.stroke();}
+   });
+   ctx.restore();ctx.beginPath();drawPath(mask.feature);ctx.strokeStyle='#c0d0c2';ctx.lineWidth=1.25;ctx.stroke();
+  });
+  regions.filter(r=>r.kind==='island').forEach(r=>{
+   const pact=pactByRegion.get(r.id);ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:'#a9b9a9';ctx.fill();ctx.strokeStyle=pact?pact.dark:'#60796e';ctx.lineWidth=.8;ctx.stroke();
+   if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}
+  });
   pacts.forEach(p=>{const region=p.regions[0];if(!region)return;const xy=projection(region.centroid);if(!xy)return;ctx.beginPath();ctx.arc(xy[0],xy[1],5,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();});
   ctx.restore();
  },[world,projection,regions,pacts,pactByRegion,selected,zoom]);
  const onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,rotation};e.currentTarget.setPointerCapture?.(e.pointerId)};
  const onMove=e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setRotation([drag.current.rotation[0]+dx*.42,Math.max(-85,Math.min(85,drag.current.rotation[1]-dy*.42))]);drag.current={x:e.clientX,y:e.clientY,rotation};};
  const onUp=()=>{drag.current=null};
- const onCanvasClick=e=>{if(moved.current)return;const rect=e.currentTarget.getBoundingClientRect();const point=[(e.clientX-rect.left)/rect.width*SIZE,(e.clientY-rect.top)/rect.height*SIZE];const ll=projection.invert(point);if(!ll)return;for(let i=regions.length-1;i>=0;i--){const region=regions[i];if(geoContains(region.feature,ll)){setSelected(region);setActivePact(pactByRegion.get(region.id)||null);break;}}};
+ const onCanvasClick=e=>{
+  if(moved.current)return;
+  const rect=e.currentTarget.getBoundingClientRect(),point=[(e.clientX-rect.left)/rect.width*SIZE,(e.clientY-rect.top)/rect.height*SIZE],ll=projection.invert(point);
+  if(!ll)return;
+  const inContinent=(world?.masks||[]).some(mask=>pointInRing(ll,mask.feature));
+  for(let i=regions.length-1;i>=0;i--){
+   const region=regions[i];
+   if(region.kind==='land'&&!inContinent)continue;
+   if(geoContains(region.feature,ll)){setSelected(region);setActivePact(pactByRegion.get(region.id)||null);break;}
+  }
+ };
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
- const pactColor=p=>p?.color||'#b7c5c7';
  return <div className="et-map-page et-globe-page">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>New hex-tiled fictional planet · {world?regions.length.toLocaleString():'—'} generated polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
+  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Organic Voronoi world · {world?regions.length.toLocaleString():'—'} polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame et-globe-frame">
-   <div className="et-map-toolbar"><span>ETERNALTERA · NEW HEXAGONAL WORLD</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
-   {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating spherical territory atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
-    <canvas ref={viewport} className="et-globe-svg et-globe-canvas" aria-label="Interactive fictional Eternaltera globe" onClick={onCanvasClick} />
+   <div className="et-map-toolbar"><span>ETERNALTERA · ORGANIC POLYGON WORLD</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
+   {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating new polygon atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
+    <canvas ref={viewport} className="et-globe-svg et-globe-canvas" aria-label="Interactive fictional Eternaltera polygon globe" onClick={onCanvasClick}/>
    </div><div className="et-globe-instruction">DRAG TO ROTATE · SCROLL TO ZOOM</div></div>}
    <div className="et-map-legend et-pact-legend">{pacts.map(p=><span key={p.id}><i style={{background:p.color}}/>{p.name.toUpperCase()}</span>)}<span><i className="et-legend-land"/> UNALIGNED TERRITORY</span></div>
   </div>
-  <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
+  <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
    <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a visible territory on the globe to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>
-  <div className="et-map-source">ETERNALTERA · NEW HEXAGONAL GLOBE · 650 POLYGONS · FIVE PACTS</div>
+  <div className="et-map-source">ETERNALTERA · ORGANIC VORONOI GLOBE · 650 POLYGONS · FIVE PACTS</div>
   {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve assigned territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{pacts.map(p=><article key={p.id} className="et-chooser-card" style={{borderTop:'3px solid '+p.color}}><div className="et-chooser-card-top" style={{color:p.color}}><Crown size={18}/><span>12 REGIONS</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.displayName}</span>)}</div><button disabled={choosing||!world} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'}</button></article>)}</div></div>}
  </div>
 }
