@@ -15,6 +15,45 @@ function seeded(seed,step=0){
  const x=Math.sin((seed+1)*127.1+(step+1)*311.7)*43758.5453;
  return x-Math.floor(x);
 }
+function hashSeed(value){
+ let h=2166136261;for(let i=0;i<String(value).length;i++){h^=String(value).charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;
+}
+function randomGenerator(seed){
+ let x=seed>>>0;
+ return ()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};
+}
+const boundaryEdgeCache=new Map();
+const comparePoint=(a,b)=>a[0]===b[0]?(a[1]<=b[1]?-1:1):(a[0]<=b[0]?-1:1);
+function fractalEdge(inputA,inputB,depth=3,roughness=.085){
+ const roundPoint=p=>[+p[0].toFixed(2),+p[1].toFixed(2)];
+ const a=roundPoint(inputA),b=roundPoint(inputB),reversed=comparePoint(a,b)>0;
+ const start=reversed?b:a,end=reversed?a:b;
+ const key=[start[0],start[1],end[0],end[1],depth,roughness].join(':');
+ if(!boundaryEdgeCache.has(key)){
+  const points=[start];
+  const walk=(p0,p1,level,index)=>{
+   if(level===0){points.push(p1);return;}
+   const dx=p1[0]-p0[0],dy=p1[1]-p0[1],length=Math.hypot(dx,dy)||1;
+   const rng=randomGenerator(hashSeed(key+':'+level+':'+index));
+   const offset=(rng()*2-1)*length*roughness;
+   const midpoint=[(p0[0]+p1[0])/2-(dy/length)*offset,(p0[1]+p1[1])/2+(dx/length)*offset];
+   walk(p0,midpoint,level-1,index*2);
+   walk(midpoint,p1,level-1,index*2+1);
+  };
+  walk(start,end,depth,1);
+  boundaryEdgeCache.set(key,points);
+ }
+ const points=boundaryEdgeCache.get(key);
+ return reversed?[...points].reverse():points;
+}
+function fractalizeRing(poly,depth=3,roughness=.085){
+ const points=poly.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]),out=[];
+ for(let i=0;i<points.length;i++){
+  const edge=fractalEdge(points[i],points[(i+1)%points.length],depth,roughness);
+  out.push(...edge.slice(0,-1));
+ }
+ return out;
+}
 function featureFromRing(ring){
  const closed=ring.length&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring:ring.concat([ring[0]]);
  return {type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[closed]}};
@@ -46,18 +85,22 @@ function makeVoronoiCells(points,cx,cy,rx,ry){
    if(dx*dx+dy*dy>Math.pow(Math.max(rx,ry)*2.9,2))continue;
    poly=clipHalfPlane(poly,2*dx,2*dy,b[0]*b[0]+b[1]*b[1]-a[0]*a[0]-a[1]*a[1]);
   }
-  const ring=poly.map(p=>[cx+p[0]/sx,cy+p[1]]);
+  // Every shared Voronoi edge is fractured from one cached curve, so neighboring cells line up exactly.
+  const curved=fractalizeRing(poly,3,.085);
+  const ring=curved.map(p=>[cx+p[0]/sx,cy+p[1]]);
   return featureFromRing(ring.length>=3?ring:[[point.lon-.2,point.lat-.2],[point.lon+.2,point.lat-.2],[point.lon,point.lat+.2]]);
  });
 }
 function makeCoast(land){
- const ring=[];
- for(let i=0;i<160;i++){
-  const a=i/160*Math.PI*2;
-  const wave=1+.115*Math.sin(a*3+land.seed)+.072*Math.cos(a*5-land.seed*.8)+.035*Math.sin(a*9+land.seed*1.6);
-  ring.push([land.cx+Math.cos(a)*land.rx*wave,land.cy+Math.sin(a)*land.ry*wave]);
+ const rng=randomGenerator(land.seed*7919+31),noise=Array.from({length:24},()=>rng()*2-1),base=[];
+ const count=64;
+ for(let i=0;i<count;i++){
+  const angle=i/count*Math.PI*2,slot=angle/(Math.PI*2)*noise.length,index=Math.floor(slot),blend=slot-index;
+  const smooth=blend*blend*(3-2*blend),n=noise[index]*(1-smooth)+noise[(index+1)%noise.length]*smooth;
+  const radial=1+.145*Math.sin(2*angle+land.seed*.35)+.105*Math.sin(3*angle-land.seed*.7)+.07*Math.sin(5*angle+land.seed*1.8)+.035*Math.sin(9*angle-land.seed)+.045*n;
+  base.push([land.cx+Math.cos(angle)*land.rx*radial,land.cy+Math.sin(angle)*land.ry*radial]);
  }
- return featureFromRing(ring);
+ return featureFromRing(fractalizeRing(base,2,.17));
 }
 function pointInRing(point,feature){
  const ring=feature.geometry.coordinates[0];
@@ -69,29 +112,33 @@ function pointInRing(point,feature){
  }
  return inside;
 }
-function organicCenters(count,cx,cy,rx,ry,seed=0){
- const candidates=[],hexRadius=2.35,stepX=1.5*hexRadius,stepY=Math.sqrt(3)*hexRadius;
- for(let col=-18;col<=18;col++){
-  for(let row=-14;row<=14;row++){
-   const x=col*stepX,y=row*stepY+(Math.abs(col)%2)*stepY*.5;
-   const angle=Math.atan2(y/ry,x/rx);
-   const wave=1+.115*Math.sin(angle*3+seed)+.072*Math.cos(angle*5-seed*.8)+.035*Math.sin(angle*9+seed*1.6);
-   const radius=Math.sqrt((x/rx)**2+(y/ry)**2);
-   if(radius<wave)candidates.push({lon:cx+x,lat:cy+y,score:radius});
+function sampleLandSites(land,mask,count){
+ const random=randomGenerator(land.seed*104729+20261231),points=[];
+ const minDistances=[2.05,1.7,1.35,.9],cosLat=Math.max(.48,Math.cos(land.cy*Math.PI/180));
+ for(const minDistance of minDistances){
+  let attempts=0;
+  while(points.length<count&&attempts<180000){
+   attempts++;
+   const lon=land.cx+(random()*2-1)*land.rx*1.22;
+   const lat=land.cy+(random()*2-1)*land.ry*1.22;
+   if(!pointInRing([lon,lat],mask))continue;
+   const separated=points.every(p=>Math.hypot((p.lon-lon)*cosLat,p.lat-lat)>=minDistance);
+   if(separated)points.push({lon,lat});
   }
+  if(points.length>=count)break;
  }
- candidates.sort((a,b)=>a.score-b.score);
- return candidates.slice(0,count);
+ if(points.length<count)throw new Error('Unable to seed '+count+' Voronoi regions for '+land.name+' ('+points.length+' found).');
+ return points.slice(0,count);
 }
 function makeIsland(lon,lat,index){
- const sides=6+(index%3),ring=[];
- const rx=.8+(index%5)*.105,ry=.52+(index%4)*.09;
+ const sides=7+(index%4),base=[];
+ const rx=.76+(index%5)*.11,ry=.48+(index%4)*.085;
  for(let k=0;k<sides;k++){
   const a=(k/sides)*Math.PI*2+seeded(index,1)*.28;
-  const r=.76+seeded(index,k+2)*.48;
-  ring.push([lon+Math.cos(a)*rx*r,lat+Math.sin(a)*ry*r]);
+  const r=.72+seeded(index,k+2)*.55;
+  base.push([lon+Math.cos(a)*rx*r,lat+Math.sin(a)*ry*r]);
  }
- return featureFromRing(ring);
+ return featureFromRing(fractalizeRing(base,2,.13));
 }
 function buildWorld(){
  const regions=[],masks=[];
@@ -122,12 +169,7 @@ function buildWorld(){
  });
  continents.forEach((land,ci)=>{
   const mask=makeCoast(land);masks.push({name:land.name,feature:mask});
-  const base=organicCenters(land.count,land.cx,land.cy,land.rx,land.ry,land.seed);
-  const points=base.map((p,i)=>{
-   const lon=p.lon+(seeded(ci+11,i)-.5)*.72;
-   const lat=p.lat+(seeded(ci+17,i+9)-.5)*.62;
-   return pointInRing([lon,lat],mask)?{lon,lat}:p;
-  });
+  const points=sampleLandSites(land,mask,land.count);
   const cells=makeVoronoiCells(points,land.cx,land.cy,land.rx,land.ry);
   cells.forEach((feature,i)=>{
    const name=land.name+' '+String(i+1).padStart(3,'0');
@@ -135,7 +177,7 @@ function buildWorld(){
    regions.push({id:'land-'+String(n++).padStart(3,'0'),name,country:land.name,displayName:name+' · '+land.name,centroid:[points[i].lon,points[i].lat],feature,index:regions.length,kind:'land',continent:land.name});
   });
  });
- // Seventy small, individually named islands form a broken arc around Neridia.
+ // Seventy small, individually named fractal islands form a broken arc around Neridia.
  for(let i=0;i<70;i++){
   const a=(i/70)*Math.PI*2,ring=1+(i%5)*.23;
   const lon=38+Math.cos(a)*(27+ring*1.15)+(seeded(71,i)-.5)*1.1;
@@ -145,7 +187,8 @@ function buildWorld(){
   feature.properties={name,admin:'Outer Neridian Archipelago'};
   regions.push({id:'isle-'+String(i+1).padStart(3,'0'),name,country:'Outer Neridian Archipelago',displayName:name,centroid:[lon,lat],feature,index:regions.length,kind:'island'});
  }
- const claimed=new Set();
+ if(regions.length!==650)throw new Error('Globe generator expected 650 regions but produced '+regions.length+'.');
+  const claimed=new Set();
  const pacts=PACT_SEEDS.map(seed=>{
   const territories=regions.filter(r=>r.kind!=='ocean'&&!claimed.has(r.id)).map(region=>({region,distance:geoDistance(seed.coords,region.centroid)})).sort((a,b)=>a.distance-b.distance).slice(0,12).map(x=>x.region);
   territories.forEach(r=>claimed.add(r.id));
@@ -209,9 +252,9 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  };
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
  return <div className="et-map-page et-globe-page">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Organic Voronoi world · {world?regions.length.toLocaleString():'—'} polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
+  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>World <em>globe.</em></h1><p>Curved fractal Voronoi world · {world?regions.length.toLocaleString():'—'} polygon territories · five pacts.</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame et-globe-frame">
-   <div className="et-map-toolbar"><span>ETERNALTERA · ORGANIC POLYGON WORLD</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
+   <div className="et-map-toolbar"><span>ETERNALTERA · CURVED VORONOI ATLAS</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
    {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating new polygon atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
     <canvas ref={viewport} className="et-globe-svg et-globe-canvas" aria-label="Interactive fictional Eternaltera polygon globe" onClick={onCanvasClick}/>
    </div><div className="et-globe-instruction">DRAG TO ROTATE · SCROLL TO ZOOM</div></div>}
@@ -220,7 +263,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   <div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
    <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a visible territory on the globe to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>
-  <div className="et-map-source">ETERNALTERA · ORGANIC VORONOI GLOBE · 650 POLYGONS · FIVE PACTS</div>
+  <div className="et-map-source">ETERNALTERA · FRACTAL VORONOI GLOBE · 650 POLYGONS · FIVE PACTS</div>
   {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve assigned territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{pacts.map(p=><article key={p.id} className="et-chooser-card" style={{borderTop:'3px solid '+p.color}}><div className="et-chooser-card-top" style={{color:p.color}}><Crown size={18}/><span>12 REGIONS</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.displayName}</span>)}</div><button disabled={choosing||!world} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'}</button></article>)}</div></div>}
  </div>
 }
