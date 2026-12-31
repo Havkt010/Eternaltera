@@ -210,28 +210,55 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   const dpr=Math.min(window.devicePixelRatio||1,1.5);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(MAP_HEIGHT*dpr);
   const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,SIZE,MAP_HEIGHT);
   const drawPath=geoPath(projection,ctx);
-  ctx.fillStyle='#07131d';ctx.fillRect(0,0,SIZE,MAP_HEIGHT);
-  ctx.strokeStyle='#122b3b';ctx.lineWidth=1;
+  // Entire atlas is procedurally painted: no external map image, texture, or raster asset.
+  const sea=ctx.createLinearGradient(0,0,0,MAP_HEIGHT);
+  sea.addColorStop(0,'#071b35');sea.addColorStop(.28,'#0b4770');sea.addColorStop(.52,'#087b98');sea.addColorStop(.76,'#075276');sea.addColorStop(1,'#071d3a');
+  ctx.fillStyle=sea;ctx.fillRect(0,0,SIZE,MAP_HEIGHT);
+  const glow=ctx.createRadialGradient(SIZE*.49,MAP_HEIGHT*.48,80,SIZE*.49,MAP_HEIGHT*.48,820);
+  glow.addColorStop(0,'#39a7b2');glow.addColorStop(.52,'#12668a');glow.addColorStop(1,'#06152b');
+  ctx.globalAlpha=.32;ctx.fillStyle=glow;ctx.fillRect(0,0,SIZE,MAP_HEIGHT);ctx.globalAlpha=1;
+  // Subtle ocean depth bands and latitude/longitude guides.
+  ctx.strokeStyle='rgba(137,211,218,.13)';ctx.lineWidth=.8;
   for(let x=0;x<=SIZE;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,MAP_HEIGHT);ctx.stroke();}
   for(let y=0;y<=MAP_HEIGHT;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(SIZE,y);ctx.stroke();}
-  // Ocean jurisdictions are painted first so continent coastlines stay clean.
   regions.filter(r=>r.kind==='ocean').forEach(r=>{
-   ctx.beginPath();drawPath(r.feature);ctx.fillStyle='#17465a';ctx.globalAlpha=.46;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#28657a';ctx.lineWidth=.72;ctx.stroke();
+   ctx.beginPath();drawPath(r.feature);
+   const g=ctx.createLinearGradient(0,0,0,MAP_HEIGHT);g.addColorStop(0,'#0b3155');g.addColorStop(.5,'#1685a0');g.addColorStop(1,'#092747');
+   ctx.fillStyle=g;ctx.globalAlpha=.22;ctx.fill();ctx.globalAlpha=1;
+   ctx.strokeStyle='rgba(109,201,211,.22)';ctx.lineWidth=.55;ctx.stroke();
    if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}
   });
+  const landPalette=(r)=>{
+   const lat=Math.abs(r.centroid[1]),x=r.centroid[0],seed=hashSeed(r.id)%17;
+   let colors=lat>62?['#c9d8cf','#8faeaa','#e3e8d9']:lat>43?['#526f5c','#91a36e','#c3b88c']:lat>24?['#a2a56c','#c6a56d','#6e875c']:lat>10?['#397b59','#77a66c','#c1ad76']:lat>0?['#2f795c','#6ca66d','#b2a56a']:['#477c67','#a0a66c','#b9a77b'];
+   if(seed%5===0)colors=['#8c8e72','#c4ae82','#5f7869'];
+   if(x>145||x< -145)colors=['#a7b7a7','#d4d6c5','#78978b'];
+   return colors;
+  };
   (world.masks||[]).forEach(mask=>{
-   ctx.beginPath();drawPath(mask.feature);ctx.fillStyle='#7f9b8e';ctx.fill();
+   const anchor=mask.feature.geometry.coordinates[0][0],g=ctx.createLinearGradient(0,0,SIZE,MAP_HEIGHT);
+   g.addColorStop(0,'#b7b58a');g.addColorStop(.34,'#648c62');g.addColorStop(.68,'#a5a06e');g.addColorStop(1,'#557b61');
+   ctx.beginPath();drawPath(mask.feature);ctx.fillStyle=g;ctx.fill();
    ctx.save();ctx.beginPath();drawPath(mask.feature);ctx.clip();
    regions.filter(r=>r.kind==='land'&&r.continent===mask.name).forEach(r=>{
-    const pact=pactByRegion.get(r.id);
-    ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:'#a9b9a9';ctx.globalAlpha=pact?.91:.9;ctx.fill();ctx.globalAlpha=1;
-    ctx.strokeStyle=pact?pact.dark:'#526b65';ctx.lineWidth=pact?1.02:.68;ctx.stroke();
+    const pact=pactByRegion.get(r.id),colors=landPalette(r),xy=projection(r.centroid)||[SIZE/2,MAP_HEIGHT/2];
+    const g=ctx.createLinearGradient(xy[0]-38,xy[1]-30,xy[0]+42,xy[1]+38);
+    g.addColorStop(0,colors[0]);g.addColorStop(.52,colors[1]);g.addColorStop(1,colors[2]);
+    ctx.beginPath();drawPath(r.feature);ctx.fillStyle=g;ctx.globalAlpha=.94;ctx.fill();ctx.globalAlpha=1;
+    if(pact){ctx.fillStyle=pact.color;ctx.globalAlpha=.20;ctx.fill();ctx.globalAlpha=1;}
+    ctx.strokeStyle=pact?'rgba(245,237,207,.58)':'rgba(34,65,56,.46)';ctx.lineWidth=pact?1.05:.62;ctx.stroke();
     if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.15;ctx.stroke();}
    });
-   ctx.restore();ctx.beginPath();drawPath(mask.feature);ctx.strokeStyle='#c0d0c2';ctx.lineWidth=1.25;ctx.stroke();
+   ctx.restore();
+   ctx.beginPath();drawPath(mask.feature);ctx.strokeStyle='#d2d7b5';ctx.lineWidth=1.45;ctx.stroke();
   });
   regions.filter(r=>r.kind==='island').forEach(r=>{
-   const pact=pactByRegion.get(r.id);ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:'#a9b9a9';ctx.fill();ctx.strokeStyle=pact?pact.dark:'#60796e';ctx.lineWidth=.8;ctx.stroke();
+   const pact=pactByRegion.get(r.id),colors=landPalette(r),xy=projection(r.centroid)||[SIZE/2,MAP_HEIGHT/2];
+   const g=ctx.createLinearGradient(xy[0]-20,xy[1]-18,xy[0]+24,xy[1]+22);
+   g.addColorStop(0,colors[0]);g.addColorStop(.55,colors[1]);g.addColorStop(1,colors[2]);
+   ctx.beginPath();drawPath(r.feature);ctx.fillStyle=g;ctx.fill();
+   if(pact){ctx.fillStyle=pact.color;ctx.globalAlpha=.20;ctx.fill();ctx.globalAlpha=1;}
+   ctx.strokeStyle='rgba(224,226,194,.55)';ctx.lineWidth=.7;ctx.stroke();
    if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}
   });
   pacts.forEach(p=>{const region=p.regions[0];if(!region)return;const xy=projection(region.centroid);if(!xy)return;ctx.beginPath();ctx.arc(xy[0],xy[1],5,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();});
