@@ -251,7 +251,7 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   }
  };
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
- return <div className={'et-map-page et-globe-page '+(selectionMode?'et-pact-onboarding':'')} data-map-engine="curved-fractal-voronoi">
+ return <div className={'et-map-page et-globe-page '+(selectionMode?'et-pact-onboarding':'')} data-map-engine="simple-flat-voronoi">
   <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>{selectionMode?'Choose your ':'World '}<em>{selectionMode?'place in history.':'atlas.'}</em></h1><p>{selectionMode?'Explore the flat world map, then select one of five founding pacts.':'Simple flat world map · '+(world?regions.length.toLocaleString():'—')+' territories · five pacts.'}</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
   <div className="et-map-frame et-flatmap-frame">
    <div className="et-map-toolbar"><span>ETERNALTERA · WORLD ATLAS</span><div className="et-map-zoom"><button aria-label="Zoom out" onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button aria-label="Zoom in" onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button aria-label="Reset map view" onClick={()=>{setPan([0,0]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
