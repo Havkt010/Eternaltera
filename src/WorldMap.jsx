@@ -90,13 +90,13 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
   const dpr=Math.min(window.devicePixelRatio||1,1.5);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(SIZE*dpr);
   const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,SIZE,SIZE);
   const center=SIZE/2,radius=340*zoom;
-  const ocean=ctx.createRadialGradient(center-85,center-100,35,center,center,radius);ocean.addColorStop(0,'#173e51');ocean.addColorStop(.72,'#0c2738');ocean.addColorStop(1,'#061522');
-  ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.fillStyle=ocean;ctx.fill();
+  // Reset the globe surface to a clean, uniform base texture.
+  ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.fillStyle='#0c2738';ctx.fill();
   ctx.save();ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.clip();
   const drawPath=geoPath(projection,ctx);ctx.beginPath();drawPath({type:'Sphere'});ctx.strokeStyle='#3c7184';ctx.lineWidth=1;ctx.setLineDash([3,8]);ctx.stroke();ctx.setLineDash([]);
   regions.forEach(r=>{const pact=pactByRegion.get(r.id),isOcean=r.kind==='ocean';ctx.beginPath();drawPath(r.feature);ctx.fillStyle=pact?pact.color:(isOcean?'#17465a':r.kind==='island'?'#9caa8b':'#aab9a9');ctx.globalAlpha=pact?.88:.78;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=pact?pact.dark:(isOcean?'#39758a':'#506b69');ctx.lineWidth=pact?1.05:.5;ctx.stroke();if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}});
   pacts.forEach(p=>{const region=p.regions[0];if(!region)return;const xy=projection(region.centroid);if(!xy)return;ctx.beginPath();ctx.arc(xy[0],xy[1],5,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();});
-  ctx.restore();const atmosphere=ctx.createRadialGradient(center,center,radius*.78,center,center,radius);atmosphere.addColorStop(0,'rgba(114,182,208,0)');atmosphere.addColorStop(1,'rgba(114,182,208,.22)');ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.fillStyle=atmosphere;ctx.fill();
+  ctx.restore();
  },[world,projection,regions,pacts,pactByRegion,selected,zoom]);
  const onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,rotation};e.currentTarget.setPointerCapture?.(e.pointerId)};
  const onMove=e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setRotation([drag.current.rotation[0]+dx*.42,Math.max(-85,Math.min(85,drag.current.rotation[1]-dy*.42))]);drag.current={x:e.clientX,y:e.clientY,rotation};};
