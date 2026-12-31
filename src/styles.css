@@ -426,3 +426,18 @@ svg [role="button"]:focus-visible{
   outline:none!important;
   box-shadow:none!important;
 }
+
+
+/* Interactive pact-colored spherical world */
+.et-globe-stage{position:relative;min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:8px 10px 14px;background:radial-gradient(ellipse at 50% 48%,#17384a 0%,#0b1c29 68%,#07111b 100%)}
+.et-globe-viewport{width:100%;height:510px;display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+.et-globe-viewport:active{cursor:grabbing}
+.et-globe-svg{width:min(100%,560px);height:auto;max-height:510px;overflow:visible;filter:drop-shadow(0 22px 34px #0009)}
+.et-globe-region{cursor:pointer;transition:filter .14s,stroke-width .14s}
+.et-globe-region:hover{filter:brightness(1.28);stroke:#f1f6ee;stroke-width:2.2}
+.et-globe-region.selected{filter:brightness(1.3);stroke:#fff2c9;stroke-width:2.8}
+.et-globe-capital{pointer-events:none;filter:drop-shadow(0 1px 3px #000)}
+.et-globe-instruction{color:#89a8b5;font:7px 'DM Mono';letter-spacing:1px;padding:0 0 8px}
+.et-pact-legend{justify-content:center}
+.et-pact-legend i{width:10px;height:10px;border:1px solid #ffffff44}
+@media(max-width:600px){.et-globe-stage{min-height:370px}.et-globe-viewport{height:350px}.et-globe-svg{width:100%}.et-map-heading p{max-width:260px;line-height:1.6}}
