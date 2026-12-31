@@ -1,8 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Crown,MapPin,Info,RotateCcw} from 'lucide-react';
-import {geoOrthographic,geoPath,geoContains,geoDistance} from 'd3-geo';
+import {geoEquirectangular,geoPath,geoContains,geoDistance} from 'd3-geo';
 
-const SIZE=820;
+const SIZE=1600,MAP_HEIGHT=900;
 const PACT_SEEDS=[
  {id:'pact-aurora',name:'Aurora Pact',subtitle:'Northern continental alliance',coords:[-119,47],color:'#d9a441',dark:'#79551f'},
  {id:'pact-verdant',name:'Verdant Pact',subtitle:'Western equatorial alliance',coords:[-13,28],color:'#55b98a',dark:'#245c45'},
@@ -201,18 +201,19 @@ function buildWorld(){
 export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  const viewport=useRef(null),drag=useRef(null),moved=useRef(false);
  const [world,setWorld]=useState(null),[loadError,setLoadError]=useState(''),[selected,setSelected]=useState(null),[activePact,setActivePact]=useState(null),[choosing,setChoosing]=useState(false),[selectionError,setSelectionError]=useState('');
- const [rotation,setRotation]=useState([20,-12]),[zoom,setZoom]=useState(1);
+ const [pan,setPan]=useState([0,0]),[zoom,setZoom]=useState(1);
  useEffect(()=>{setWorld(buildWorld())},[]);
- const projection=useMemo(()=>geoOrthographic().translate([SIZE/2,SIZE/2]).scale(340*zoom).rotate(rotation).clipAngle(90),[rotation,zoom]);
+ const projection=useMemo(()=>geoEquirectangular().translate([SIZE/2+pan[0],MAP_HEIGHT/2+pan[1]]).scale(255*zoom),[pan,zoom]);
  const regions=world?.regions||[],pacts=world?.pacts||[],pactByRegion=world?.pactByRegion||new Map();
  useEffect(()=>{
   const canvas=viewport.current;if(!canvas||!world)return;
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(SIZE*dpr);
-  const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,SIZE,SIZE);
-  const center=SIZE/2,radius=340*zoom,drawPath=geoPath(projection,ctx);
-  ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.fillStyle='#0c2738';ctx.fill();
-  ctx.save();ctx.beginPath();ctx.arc(center,center,radius,0,Math.PI*2);ctx.clip();
-  ctx.beginPath();drawPath({type:'Sphere'});ctx.strokeStyle='#315e70';ctx.lineWidth=1;ctx.setLineDash([2,9]);ctx.stroke();ctx.setLineDash([]);
+  const dpr=Math.min(window.devicePixelRatio||1,1.5);canvas.width=Math.round(SIZE*dpr);canvas.height=Math.round(MAP_HEIGHT*dpr);
+  const ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,SIZE,MAP_HEIGHT);
+  const drawPath=geoPath(projection,ctx);
+  ctx.fillStyle='#07131d';ctx.fillRect(0,0,SIZE,MAP_HEIGHT);
+  ctx.strokeStyle='#122b3b';ctx.lineWidth=1;
+  for(let x=0;x<=SIZE;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,MAP_HEIGHT);ctx.stroke();}
+  for(let y=0;y<=MAP_HEIGHT;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(SIZE,y);ctx.stroke();}
   // Ocean jurisdictions are painted first so continent coastlines stay clean.
   regions.filter(r=>r.kind==='ocean').forEach(r=>{
    ctx.beginPath();drawPath(r.feature);ctx.fillStyle='#17465a';ctx.globalAlpha=.46;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#28657a';ctx.lineWidth=.72;ctx.stroke();
@@ -234,14 +235,13 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
    if(selected?.id===r.id){ctx.beginPath();drawPath(r.feature);ctx.strokeStyle='#fff';ctx.lineWidth=2.1;ctx.stroke();}
   });
   pacts.forEach(p=>{const region=p.regions[0];if(!region)return;const xy=projection(region.centroid);if(!xy)return;ctx.beginPath();ctx.arc(xy[0],xy[1],5,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();});
-  ctx.restore();
  },[world,projection,regions,pacts,pactByRegion,selected,zoom]);
- const onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,rotation};e.currentTarget.setPointerCapture?.(e.pointerId)};
- const onMove=e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;setRotation([drag.current.rotation[0]+dx*.42,Math.max(-85,Math.min(85,drag.current.rotation[1]-dy*.42))]);drag.current={x:e.clientX,y:e.clientY,rotation};};
+ const onDown=e=>{if(e.pointerType==='mouse'&&e.button!==0)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,pan,rect:e.currentTarget.getBoundingClientRect()};e.currentTarget.setPointerCapture?.(e.pointerId)};
+ const onMove=e=>{if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>3)moved.current=true;const nextX=drag.current.pan[0]+dx*SIZE/drag.current.rect.width,nextY=drag.current.pan[1]+dy*MAP_HEIGHT/drag.current.rect.height;setPan([nextX,nextY]);drag.current={x:e.clientX,y:e.clientY,pan:[nextX,nextY],rect:drag.current.rect};};
  const onUp=()=>{drag.current=null};
  const onCanvasClick=e=>{
   if(moved.current)return;
-  const rect=e.currentTarget.getBoundingClientRect(),point=[(e.clientX-rect.left)/rect.width*SIZE,(e.clientY-rect.top)/rect.height*SIZE],ll=projection.invert(point);
+  const rect=e.currentTarget.getBoundingClientRect(),point=[(e.clientX-rect.left)/rect.width*SIZE,(e.clientY-rect.top)/rect.height*MAP_HEIGHT],ll=projection.invert(point);
   if(!ll)return;
   const inContinent=(world?.masks||[]).some(mask=>pointInRing(ll,mask.feature));
   for(let i=regions.length-1;i>=0;i--){
@@ -252,18 +252,18 @@ export default function WorldMap({userPactId,onChoosePact,selectionMode=false}){
  };
  async function choose(p){setChoosing(true);setSelectionError('');try{await onChoosePact(p.id);setActivePact(p)}catch(e){setSelectionError(e.message||'Unable to save your choice.')}finally{setChoosing(false)}}
  return <div className={'et-map-page et-globe-page '+(selectionMode?'et-pact-onboarding':'')} data-map-engine="curved-fractal-voronoi">
-  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>{selectionMode?'Choose your ':'World '}<em>{selectionMode?'place in history.':'globe.'}</em></h1><p>{selectionMode?'Explore the curved Voronoi world, then select one of five founding pacts.':'Curved fractal Voronoi world · '+(world?regions.length.toLocaleString():'—')+' polygon territories · five pacts.'}</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
-  <div className="et-map-frame et-globe-frame">
-   <div className="et-map-toolbar"><span>ETERNALTERA · CURVED VORONOI ATLAS</span><div className="et-map-zoom"><button onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button onClick={()=>{setRotation([20,-12]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
-   {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating new polygon atlas…</div>:<div className="et-globe-stage"><div className="et-globe-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}>
-    <canvas ref={viewport} className="et-globe-svg et-globe-canvas" aria-label="Interactive fictional Eternaltera polygon globe" onClick={onCanvasClick}/>
-   </div><div className="et-globe-instruction">DRAG TO ROTATE · SCROLL TO ZOOM</div></div>}
+  <div className="et-map-heading"><div><div className="section-kicker"><span/> PLANETARY CARTOGRAPHY</div><h1>{selectionMode?'Choose your ':'World '}<em>{selectionMode?'place in history.':'atlas.'}</em></h1><p>{selectionMode?'Explore the flat world map, then select one of five founding pacts.':'Simple flat world map · '+(world?regions.length.toLocaleString():'—')+' territories · five pacts.'}</p></div><div className="et-map-count"><b>{world?regions.length.toLocaleString():'—'}</b><span>TOTAL POLYGONS</span><b>05</b><span>PACTS</span></div></div>
+  <div className="et-map-frame et-flatmap-frame">
+   <div className="et-map-toolbar"><span>ETERNALTERA · WORLD ATLAS</span><div className="et-map-zoom"><button aria-label="Zoom out" onClick={()=>setZoom(z=>Math.max(.65,z/1.2))}>−</button><strong>{zoom.toFixed(2)}×</strong><button aria-label="Zoom in" onClick={()=>setZoom(z=>Math.min(2.5,z*1.2))}>+</button><button aria-label="Reset map view" onClick={()=>{setPan([0,0]);setZoom(1)}}><RotateCcw size={12}/></button></div></div>
+   {loadError?<div className="et-map-hint" role="alert"><Info size={18}/>{loadError}</div>:!world?<div className="et-map-hint"><Info size={18}/> Generating world map…</div>:<div className="et-flatmap-stage"><div className="et-flatmap-viewport" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp} onWheel={e=>{e.preventDefault();setZoom(z=>Math.max(.65,Math.min(2.5,z*Math.exp(-e.deltaY*.001))))}}>
+    <canvas ref={viewport} className="et-flatmap-canvas" aria-label="Interactive flat fictional Eternaltera world map" onClick={onCanvasClick}/>
+   </div><div className="et-globe-instruction">DRAG TO PAN · SCROLL TO ZOOM · SELECT A TERRITORY</div></div>}
    <div className="et-map-legend et-pact-legend">{pacts.map(p=><span key={p.id}><i style={{background:p.color}}/>{p.name.toUpperCase()}</span>)}<span><i className="et-legend-land"/> UNALIGNED TERRITORY</span></div>
   </div>
   {!selectionMode&&(<div className="et-map-details"><div className="et-pact-list"><div className="et-panel-title">FIVE PACTS <small>12 REGIONS EACH</small></div>{pacts.map(p=><button key={p.id} className={'et-pact-row '+(activePact?.id===p.id?'active':'')} onClick={()=>setActivePact(p)}><span className="et-pact-marker" style={{background:p.color,boxShadow:'0 0 10px '+p.color+'66'}}/><span><b>{p.name}</b><small>{p.capitalName} · Capital</small></span><strong>{p.regions.length}</strong></button>)}</div>
-   <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a visible territory on the globe to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
+   <div className="et-region-detail"><div className="et-panel-title">TERRITORY INSPECTOR <small>SELECT A REGION</small></div>{selected?<><div className="et-region-name">{selected.name}</div><p>{selected.country} · {activePact?.name||'Unaligned territory'} · {selected.id===activePact?.capitalId?'Pact capital':activePact?'Pact territory':'Unaligned territory'}</p></>:<div className="et-map-hint"><Info size={18}/> Select a territory on the map to inspect it.</div>}{activePact&&<div className="et-capital-info" style={{color:activePact.color}}><Crown size={15}/><span>{activePact.name}<small>CAPITAL: {activePact.capitalName}</small></span></div>}</div>
   </div>)}
-  <div className="et-map-source">ETERNALTERA · CURVED FRACTAL VORONOI · 650 TERRITORIES · FIVE PACTS</div>
+  <div className="et-map-source">ETERNALTERA · SIMPLE WORLD ATLAS · 650 TERRITORIES · FIVE PACTS</div>
   {selectionMode&&<div className="et-pact-chooser"><div className="et-chooser-head"><div className="section-kicker">FOUND YOUR PLACE</div><h2>Choose your <em>pact.</em></h2><p>Choose one of five pacts. Each controls twelve assigned territories. Your choice is permanent.</p></div>{selectionError&&<p className="et-chooser-error" role="alert">{selectionError}</p>}<div className="et-chooser-grid">{pacts.map(p=><article key={p.id} className="et-chooser-card" style={{borderTop:'3px solid '+p.color}}><div className="et-chooser-card-top" style={{color:p.color}}><Crown size={18}/><span>12 REGIONS</span></div><h3>{p.name}</h3><p>{p.subtitle}</p><div className="et-chooser-capital"><MapPin size={13}/> CAPITAL <b>{p.capitalName}</b></div><div className="et-chooser-regions">{p.regions.map((r,i)=><span key={r.id}>{String(i+1).padStart(2,'0')} · {r.displayName}</span>)}</div><button disabled={choosing||!world} onClick={()=>choose(p)}>{choosing?'CONFIRMING…':'CHOOSE THIS PACT'}</button></article>)}</div></div>}
  </div>
 }
